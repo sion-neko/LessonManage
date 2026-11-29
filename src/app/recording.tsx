@@ -1,10 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
 
-import { Icon } from '@/components/icon';
-import { PopupMenu, type Anchor } from '@/components/popup-menu';
+import { Icon, type IconName } from '@/components/icon';
 import { ConfirmDialog } from '@/components/dialog';
 import { SongPicker, songTitle, type SongChoice } from '@/components/song-picker';
 import { useScreenInsets } from '@/components/rec-bar';
@@ -43,9 +42,7 @@ export default function RecordingScreen() {
   const [linkLesson, setLinkLesson] = useState(rec.target?.linkLesson ?? true);
   const [picker, setPicker] = useState(false);
   const [memoOpen, setMemoOpen] = useState(false);
-  const [menu, setMenu] = useState<Anchor | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const moreRef = useRef<ComponentRef<typeof Pressable>>(null);
   const [stopping, setStopping] = useState(false);
 
   const t = rec.target;
@@ -135,21 +132,7 @@ export default function RecordingScreen() {
         <Text style={styles.barTitle} numberOfLines={1}>
           {title}
         </Text>
-        {/* •••：保存して閉じる・破棄。録り始めてから出す */}
-        <View style={styles.moreWrap}>
-          {recording && (
-            <Pressable
-              ref={moreRef}
-              onPress={() => moreRef.current?.measureInWindow((x, y, w, h) => setMenu({ top: y + h + 6, right: 12 }))}
-              disabled={stopping}
-              style={styles.more}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="そのほか">
-              <Icon name="more" size={22} color={C.accent} />
-            </Pressable>
-          )}
-        </View>
+        <View style={{ width: 70 }} />
       </View>
 
       {/* 上：曲名と、その下に小さくメモ（タップするとその場で書ける） */}
@@ -239,9 +222,11 @@ export default function RecordingScreen() {
         </ScrollView>
       )}
 
-      {/* いちばん下：真ん中に録音・一時停止・再開のボタン */}
+      {/* いちばん下：真ん中に録音・一時停止・再開のボタン。録り始めたら左に破棄、右に保存（•••の奥にしまうより、すぐ押せるほうがいい） */}
       <View style={[styles.btnWrap, { paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.side} />
+        <View style={styles.side}>
+          {recording && <SideButton icon="trash" label="破棄" onPress={() => setConfirmDiscard(true)} disabled={stopping} />}
+        </View>
         <View style={styles.mainCol}>
           <Pressable
             onPress={main}
@@ -260,7 +245,7 @@ export default function RecordingScreen() {
           </Pressable>
           <Text style={styles.btnLabel}>{!recording ? '録音' : paused ? '再開' : '一時停止'}</Text>
         </View>
-        <View style={styles.side} />
+        <View style={styles.side}>{recording && <SideButton icon="check" label="保存" onPress={save} disabled={stopping} accent />}</View>
       </View>
 
       {draft && (
@@ -274,15 +259,6 @@ export default function RecordingScreen() {
         />
       )}
 
-      <PopupMenu
-        visible={!!menu}
-        anchor={menu}
-        onClose={() => setMenu(null)}
-        items={[
-          { key: 'save', label: '保存して閉じる', icon: 'check', onPress: save },
-          { key: 'discard', label: '破棄', icon: 'trash', danger: true, onPress: () => setConfirmDiscard(true) },
-        ]}
-      />
       <ConfirmDialog
         visible={confirmDiscard}
         title="この録音を破棄"
@@ -291,6 +267,22 @@ export default function RecordingScreen() {
         onConfirm={discard}
         onClose={() => setConfirmDiscard(false)}
       />
+    </Pressable>
+  );
+}
+
+// 録音ボタンの左右の小さなボタン（破棄・保存）。丸の中に印、下に名前（真ん中のボタンと同じ並び）
+function SideButton({ icon, label, onPress, disabled, accent }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; accent?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} style={styles.sideBtn} hitSlop={8} accessibilityRole="button" accessibilityLabel={label}>
+      {({ pressed }) => (
+        <>
+          <View style={[styles.sideCircle, pressed && { backgroundColor: C.hl }]}>
+            <Icon name={icon} size={22} color={accent ? C.accentDark : C.fg} />
+          </View>
+          <Text style={styles.btnLabel}>{label}</Text>
+        </>
+      )}
     </Pressable>
   );
 }
@@ -397,10 +389,11 @@ const styles = StyleSheet.create({
   time: { color: C.fg, fontSize: 64, fontWeight: '300', fontVariant: ['tabular-nums'] },
   wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: WAVE_H },
   waveBar: { width: 5, borderRadius: 3, backgroundColor: '#3a3a3c' },
-  moreWrap: { width: 70, alignItems: 'flex-end' },
-  more: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  btnWrap: { flexDirection: 'row', alignItems: 'center', paddingTop: 12, paddingHorizontal: 16 },
-  side: { flex: 1, alignItems: 'center', paddingBottom: 22 },
+  // 名前の行がそろうように下でそろえる
+  btnWrap: { flexDirection: 'row', alignItems: 'flex-end', paddingTop: 12, paddingHorizontal: 16 },
+  side: { flex: 1, alignItems: 'center' },
+  sideBtn: { alignItems: 'center', gap: 6 },
+  sideCircle: { width: 54, height: 54, borderRadius: 27, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   mainCol: { alignItems: 'center', gap: 6 },
   recDot: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.rec },
   pauseIcon: { flexDirection: 'row', gap: 8 },
