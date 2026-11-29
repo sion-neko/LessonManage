@@ -28,6 +28,8 @@ type PlayerState = {
   setRate: (r: number) => void;
   /** 止めて再生バーを消す（×、下スワイプ、録音の削除） */
   close: () => void;
+  /** 流していなくても再生バーを出す（再生画面を閉じたとき、バーへ縮めて戻すため） */
+  showBar: () => void;
   /** 録音を始めるときに一時停止する */
   pauseForRecording: () => void;
 };
@@ -110,6 +112,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         player.pause();
         setBarShown(false);
       },
+      showBar: () => setBarShown(true),
       pauseForRecording: () => player.pause(),
     };
   }, [recId, barShown, status.playing, status.currentTime, status.duration, status.isLoaded, rate, load, player]);

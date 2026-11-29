@@ -4,6 +4,7 @@ import { BackHandler, StyleSheet, useWindowDimensions } from 'react-native';
 import { usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, interpolate, interpolateColor, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
+import { usePlayer } from '@/state/player';
 import { BarContent, BAR_BG } from './play-bar';
 import { DARK, PlayerView } from './player-view';
 
@@ -11,7 +12,8 @@ import { DARK, PlayerView } from './player-view';
 // 別の画面として下から出すと、ミニプレーヤーと違うところから出てきて気持ち悪いので、
 // ミニプレーヤーの位置・大きさから全画面まで、同じ1枚の箱を伸び縮みさせる（音楽アプリのミニプレーヤーと同じ）。
 // 中身は縦横比を保ったまま、ミニプレーヤーの幅から全画面まで拡大する（ズームイン・ズームアウト）。
-// ミニプレーヤーが出ていないとき（一覧から開いたときなど）は、画面の真ん中から少し小さい状態でふわっと拡大し、縮みながら消える
+// ミニプレーヤーが出ていないとき（一覧から開いたときなど）は、画面の下から全画面のまま、せり上がって出す（Spotify などと同じ）。
+// 閉じるときは、流していなくても（一時停止中でも）ミニプレーヤーを出して、そこへ縮めて戻す。どこへ行ったか分かるように
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -36,15 +38,24 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const bars = useRef<(() => Promise<Rect | null>)[]>([]);
+  // 閉じるときに再生バーを出すため（usePlayer は再生中しょっちゅう変わるので、ref で持つ）
+  const player = usePlayer();
+  const showBar = useRef(player.showBar);
+  const barShown = useRef(player.barShown);
+  useEffect(() => {
+    showBar.current = player.showBar;
+    barShown.current = player.barShown;
+  });
 
   // progress：0＝再生バーの大きさ、1＝全画面。drag：下に引いている量
   const progress = useSharedValue(0);
   const drag = useSharedValue(0);
   const from = useSharedValue<Rect>({ x: 0, y: 0, w: W, h: H });
-  // 1＝ミニプレーヤーから。0＝ミニプレーヤーがなく、真ん中からふわっと出す
+  // 1＝ミニプレーヤーから。0＝ミニプレーヤーがなく、画面の下からせり上がる
   const fromBar = useSharedValue(0);
 
-  const center = useCallback((): Rect => ({ x: W * 0.08, y: H * 0.08, w: W * 0.84, h: H * 0.84 }), [W, H]);
+  // ミニプレーヤーがないとき：画面のすぐ下にある全画面の箱から（そのまま上へ動かす）
+  const center = useCallback((): Rect => ({ x: 0, y: H, w: W, h: H }), [W, H]);
   const setFrom = useCallback(
     (r: Rect | null) => {
       from.value = r ?? center();
@@ -81,9 +92,17 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
   }, [measureBar]);
 
   // velocity：下に引いて離したときの指の速さ（px/秒）。勢いを引き継いで縮める
+  // toBar：再生バーへ縮めて戻す（閉じるボタン・下に引く・戻る）。録音を消して閉じるときは false（下へ下げて消す）
   const collapse = useCallback(
-    async (velocity = 0) => {
+    async (velocity = 0, toBar = true) => {
       setExpanded(false);
+      if (toBar && !barShown.current) {
+        // 流していなかったときは、ここで再生バーを出し、画面に置かれてから測る
+        showBar.current();
+        target.current = null;
+        await nextFrame();
+        await nextFrame();
+      }
       const r = await (target.current ?? measureBar());
       target.current = null;
       setFrom(r);
@@ -102,6 +121,7 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
   );
 
   const close = useCallback(() => collapse(), [collapse]);
+  const gone = useCallback(() => collapse(0, false), [collapse]);
 
   const registerBar = useCallback((m: () => Promise<Rect | null>) => {
     bars.current.push(m);
@@ -151,8 +171,6 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
       height: interpolate(p, [0, 1], [f.h, H]),
       borderRadius: interpolate(p, [0, 1], [BAR_RADIUS, 0]) + Math.min(drag.value / 8, 24),
       backgroundColor: fromBar.value ? interpolateColor(p, [0, 0.5], [BAR_BG, DARK]) : DARK,
-      // ミニプレーヤーがないときは、ふわっと出して、ふわっと消す
-      opacity: fromBar.value ? 1 : interpolate(p, [0, 0.6], [0, 1], 'clamp'),
     };
   });
   // 再生バーの中身はすぐ消し、再生画面の中身は少し遅れて出す（入れ替わりを1枚の箱の中で）
@@ -175,12 +193,16 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
             <BarContent />
           </Animated.View>
           <Animated.View style={[{ width: W, height: H, transformOrigin: 'top left' }, full]} pointerEvents={expanded ? 'auto' : 'none'}>
-            <PlayerView onClose={close} gesture={pan} />
+            <PlayerView onClose={close} onGone={gone} gesture={pan} />
           </Animated.View>
         </Animated.View>
       )}
     </Ctx.Provider>
   );
+}
+
+function nextFrame() {
+  return new Promise<void>((res) => requestAnimationFrame(() => res()));
 }
 
 export function usePlayerSheet() {

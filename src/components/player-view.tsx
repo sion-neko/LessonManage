@@ -24,14 +24,14 @@ const RATES = [0.5, 0.75, 1, 1.25, 1.5];
 // 録音が主役で、しおりがコメントのように流れる（ライブ配信のアーカイブのような画面）。
 // 画面としては開かず、ミニプレーヤーから広がる層（player-sheet.tsx）の中に出す
 // gesture：上の黒いところを下に引くと閉じる
-export function PlayerView({ onClose, gesture }: { onClose: () => void; gesture: PanGesture }) {
+export function PlayerView({ onClose, onGone, gesture }: { onClose: () => void; onGone: () => void; gesture: PanGesture }) {
   const { data, act } = useLoadedState();
   const p = usePlayer();
   const rec = data.recordings.find((r) => r.id === p.recId);
-  // 録音が消えたら閉じる（削除したときなど）
+  // 録音が消えたら閉じる（削除したときなど）。再生バーには戻さない
   useEffect(() => {
-    if (!rec) onClose();
-  }, [rec, onClose]);
+    if (!rec) onGone();
+  }, [rec, onGone]);
   if (!rec) return <View style={{ flex: 1, backgroundColor: DARK }} />;
   return <PlayerBody rec={rec} act={act} onClose={onClose} gesture={gesture} />;
 }
