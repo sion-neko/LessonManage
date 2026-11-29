@@ -67,7 +67,7 @@ export default function SongScreen() {
       <Stack.Screen
         options={{
           title: '',
-          headerRight: () => <HeaderMore items={[{ key: 'del', label: 'この曲を削除', icon: 'trash', onPress: () => del.song(song, { leave: () => router.back() }) }]} />,
+          headerRight: () => <HeaderMore items={[{ key: 'del', label: 'この曲を削除', icon: 'trash', danger: true, onPress: () => del.song(song, { leave: () => router.back() }) }]} />,
         }}
       />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">

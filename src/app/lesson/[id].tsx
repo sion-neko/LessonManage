@@ -96,7 +96,7 @@ export default function LessonScreen() {
         options={{
           title: '',
           headerRight: () => (
-            <HeaderMore items={[{ key: 'del', label: 'このレッスンを削除', icon: 'trash', onPress: () => del.lesson(lesson, { leave: () => router.back() }) }]} />
+            <HeaderMore items={[{ key: 'del', label: 'このレッスンを削除', icon: 'trash', danger: true, onPress: () => del.lesson(lesson, { leave: () => router.back() }) }]} />
           ),
         }}
       />

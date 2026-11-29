@@ -227,7 +227,7 @@ function PlayerBody({
         onClose={() => setMenu(null)}
         items={[
           { key: 'rate', label: `再生の速さ（${p.rate}倍）`, icon: 'play', onPress: () => setRateSheet(true) },
-          { key: 'del', label: '録音を削除', icon: 'close', onPress: () => setConfirmDelete(true) },
+          { key: 'del', label: '録音を削除', icon: 'trash', danger: true, onPress: () => setConfirmDelete(true) },
         ]}
       />
 

@@ -280,7 +280,7 @@ export default function RecordingScreen() {
         onClose={() => setMenu(null)}
         items={[
           { key: 'save', label: '保存して閉じる', icon: 'check', onPress: save },
-          { key: 'discard', label: '破棄', icon: 'close', onPress: () => setConfirmDiscard(true) },
+          { key: 'discard', label: '破棄', icon: 'trash', danger: true, onPress: () => setConfirmDiscard(true) },
         ]}
       />
       <ConfirmDialog
