@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDeleter } from '@/components/delete-sheet';
+import { HeaderMore } from '@/components/header-more';
 import { Icon } from '@/components/icon';
 import { LsHeading, NoneYet } from '@/components/lesson-parts';
 import { FoldButton, MemoDays } from '@/components/memo-days';
@@ -30,6 +32,7 @@ export default function SongScreen() {
   const player = usePlayer();
   const [view, setView] = useState<'sum' | 'rec'>(initialView === 'rec' ? 'rec' : 'sum');
   const [learnedOpen, setLearnedOpen] = useState(false);
+  const del = useDeleter();
   const song = data.songs.find((s) => s.id === id);
   if (!song) {
     return (
@@ -61,7 +64,12 @@ export default function SongScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: '' }} />
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight: () => <HeaderMore items={[{ key: 'del', label: 'この曲を削除', icon: 'trash', onPress: () => del.song(song, { leave: () => router.back() }) }]} />,
+        }}
+      />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{song.title}</Text>
         {!!song.sub && <Text style={styles.sub}>{song.sub}</Text>}
@@ -141,6 +149,7 @@ export default function SongScreen() {
       ) : (
         <RecordDock bottom={Math.max(insets.bottom, 16) + 8} />
       )}
+      {del.sheet}
     </View>
   );
 }

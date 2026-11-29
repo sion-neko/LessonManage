@@ -3,6 +3,8 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDeleter } from '@/components/delete-sheet';
+import { HeaderMore } from '@/components/header-more';
 import { LsHeading, TopicHeading } from '@/components/lesson-parts';
 import { RecordDock } from '@/components/play-bar';
 import { Icon } from '@/components/icon';
@@ -41,6 +43,7 @@ export default function LessonScreen() {
   const player = usePlayer();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const headingY = useRef<Record<string, number>>({});
+  const del = useDeleter();
 
   if (!lesson) {
     return (
@@ -89,7 +92,14 @@ export default function LessonScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: '' }} />
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight: () => (
+            <HeaderMore items={[{ key: 'del', label: 'このレッスンを削除', icon: 'trash', onPress: () => del.lesson(lesson, { leave: () => router.back() }) }]} />
+          ),
+        }}
+      />
       <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Text style={styles.date}>{fmtDateLong(lesson.date)}</Text>
         <TopicTags tags={tags} onTap={goTopic} onAdd={() => setPicker(true)} />
@@ -175,6 +185,7 @@ export default function LessonScreen() {
 
       <TopicPicker lesson={lesson} visible={picker} onClose={() => setPicker(false)} />
       <TopicSheet lesson={lesson} topic={editTopic} onClose={() => setEditTopic(null)} />
+      {del.sheet}
     </View>
   );
 }

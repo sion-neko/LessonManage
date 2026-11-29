@@ -52,6 +52,8 @@ type RecorderState = {
   stop: () => Promise<string | null>;
   /** 止めて、保存せずに捨てる */
   discard: () => Promise<void>;
+  /** さっき保存した録音（一覧でその行を光らせて、どれが今の録音か分かるように）。at は保存した時刻 */
+  justSaved: { id: string; at: number } | null;
 };
 
 const Ctx = createContext<RecorderState | null>(null);
@@ -65,6 +67,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   const status = useAudioRecorderState(recorder, 100);
   const [target, setTarget] = useState<RecTarget | null>(null);
   const [paused, setPaused] = useState(false);
+  const [justSaved, setJustSaved] = useState<{ id: string; at: number } | null>(null);
   const busy = useRef(false);
 
   const start = useCallback(
@@ -134,6 +137,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       const lessonId = unlink ? null : target.lessonId;
       const note = target.note?.trim() ?? '';
       await act((db) => repo.addRecording(db, { id, kind, folderId, lessonId, songId, date: todayYmd(), duration, note, file }));
+      setJustSaved({ id, at: Date.now() });
       return id;
     } catch (e) {
       Alert.alert('録音を保存できませんでした', String(e));
@@ -168,8 +172,8 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   // metering は dB（-160〜0）。-60dB 以下を 0 として 0〜1 に
   const level = status.metering == null ? 0 : Math.max(0, Math.min(1, (status.metering + 60) / 60));
   const value = useMemo<RecorderState>(
-    () => ({ target, elapsed: target ? status.durationMillis / 1000 : 0, level: target && !paused ? level : 0, start, paused, pause, resume, update, stop, discard }),
-    [target, status.durationMillis, level, start, paused, pause, resume, update, stop, discard],
+    () => ({ target, elapsed: target ? status.durationMillis / 1000 : 0, level: target && !paused ? level : 0, start, paused, pause, resume, update, stop, discard, justSaved }),
+    [target, status.durationMillis, level, start, paused, pause, resume, update, stop, discard, justSaved],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

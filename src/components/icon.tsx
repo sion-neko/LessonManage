@@ -21,6 +21,7 @@ const NAMES = {
   fwd15: { ios: 'goforward.15', android: 'forward_10', web: 'forward_10' },
   back15: { ios: 'gobackward.15', android: 'replay_10', web: 'replay_10' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
+  trash: { ios: 'trash', android: 'delete', web: 'delete' },
   eq: { ios: 'waveform', android: 'graphic_eq', web: 'graphic_eq' },
   flag: { ios: 'flag.fill', android: 'flag', web: 'flag' },
   closeDown: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },

@@ -52,6 +52,19 @@ export function ListRow({ title, sub, last, onPress }: { title: string; sub?: st
   );
 }
 
+/** 一覧の右下に浮かぶ金色の＋（新しいレッスン・曲を追加） */
+export function PlusButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.plusWrap}>
+      {({ pressed }) => (
+        <View style={[styles.plus, pressed && styles.plusPressed]}>
+          <Icon name="plus" size={26} color="#fff" />
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 export function SectionLabel({ children }: { children: ReactNode }) {
   return <Text style={styles.sec}>{children}</Text>;
 }
@@ -81,5 +94,20 @@ const styles = StyleSheet.create({
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
   rowTitle: { fontSize: 17, color: C.fg },
   rowSub: { fontSize: 14, color: C.muted, marginTop: 1 },
+  plusWrap: { position: 'absolute', right: 18, bottom: 18 },
+  plus: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: C.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: C.accentDark,
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  plusPressed: { transform: [{ translateY: 4 }], shadowOffset: { width: 0, height: 0 } },
   sec: { fontSize: 13, color: C.muted, paddingTop: 22, paddingBottom: 7, paddingHorizontal: 32 },
 });

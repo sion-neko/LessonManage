@@ -87,6 +87,25 @@ export async function addLesson(db: SQLiteDatabase, folderId: string, date: stri
   return id;
 }
 
+/**
+ * レッスンを消す。元に戻せない。
+ * - トピック・やること・学んだこと・個人練のメモ・レッスンの録音は消す
+ * - 個人練の録音は、曲を選んでいれば曲の録音として残し（曲ページに出る）、曲なしなら消す
+ * 消した録音のファイル名を返す
+ */
+export async function deleteLesson(db: SQLiteDatabase, id: string): Promise<string[]> {
+  const gone = await db.getAllAsync<{ id: string; file: string }>(
+    "SELECT id, file FROM recordings WHERE lesson_id = ? AND (kind = 'lesson' OR song_id IS NULL)",
+    id,
+  );
+  await db.withTransactionAsync(async () => {
+    for (const r of gone) await db.runAsync('DELETE FROM recordings WHERE id = ?', r.id);
+    await db.runAsync("UPDATE recordings SET kind = 'song', lesson_id = NULL WHERE lesson_id = ?", id);
+    await db.runAsync('DELETE FROM lessons WHERE id = ?', id);
+  });
+  return gone.map((r) => r.file);
+}
+
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
   const r = await db.getFirstAsync<{ value: string }>('SELECT value FROM app_settings WHERE key = ?', key);
   return r?.value ?? null;
@@ -102,6 +121,27 @@ export async function addSong(db: SQLiteDatabase, folderId: string, title: strin
   const id = newId('s');
   await db.runAsync('INSERT INTO songs (id, folder_id, title, created_at) VALUES (?, ?, ?, ?)', id, folderId, title, Date.now());
   return id;
+}
+
+/**
+ * 曲を消す。元に戻せない。
+ * - レッスンのトピックからも外す。その下に書いた学んだことは「トピックなし」に移して残す
+ * - この曲のメモと、曲だけの録音は消す。個人練の録音は「曲なし」として残す
+ * 消した録音のファイル名を返す
+ */
+export async function deleteSong(db: SQLiteDatabase, id: string): Promise<string[]> {
+  const gone = await db.getAllAsync<{ id: string; file: string }>("SELECT id, file FROM recordings WHERE song_id = ? AND kind = 'song'", id);
+  await db.withTransactionAsync(async () => {
+    const topics = await db.getAllAsync<{ lesson_id: string; key: string }>('SELECT lesson_id, key FROM lesson_topics WHERE song_id = ?', id);
+    for (const t of topics) {
+      await db.runAsync('UPDATE lines SET topic_key = NULL WHERE lesson_id = ? AND topic_key = ?', t.lesson_id, t.key);
+      await db.runAsync('UPDATE lesson_chapters SET topic_key = NULL WHERE lesson_id = ? AND topic_key = ?', t.lesson_id, t.key);
+    }
+    for (const r of gone) await db.runAsync('DELETE FROM recordings WHERE id = ?', r.id);
+    // トピック・メモは ON DELETE CASCADE、個人練の録音の song_id は ON DELETE SET NULL
+    await db.runAsync('DELETE FROM songs WHERE id = ?', id);
+  });
+  return gone.map((r) => r.file);
 }
 
 // ── レッスンのトピック ──
