@@ -8,11 +8,17 @@ import { Dialog, DialogButtons, dialogStyles } from '@/components/dialog';
 import { Blank, ListGroup, ListRow, PlusButton, SectionLabel } from '@/components/ui';
 import { C } from '@/constants/colors';
 import * as repo from '@/db/repo';
-import { songsOf, useLoadedState } from '@/state/app-state';
+import { fmtDate } from '@/lib/date';
+import { lessonsOf, songsOf, useLoadedState } from '@/state/app-state';
 
 export default function SongsScreen() {
   const { data, folder, act } = useLoadedState();
-  const songs = songsOf(data, folder?.id);
+  // 最後にレッスンで扱った日を添えて、新しい順に（今やっている曲が上に来る）。まだ扱っていない曲は、足した順にその下へ
+  const lessons = lessonsOf(data, folder?.id);
+  const lastOf = (id: string) => lessons.find((l) => l.topics.some((t) => t.kind === 'song' && t.songId === id))?.date ?? '';
+  const songs = songsOf(data, folder?.id)
+    .map((s) => ({ ...s, last: lastOf(s.id) }))
+    .sort((a, b) => (a.last === b.last ? 0 : a.last < b.last ? 1 : -1));
   const del = useDeleter();
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
@@ -40,7 +46,7 @@ export default function SongsScreen() {
                 <SwipeDelete key={s.id} onDelete={() => del.song(s)}>
                   <ListRow
                     title={s.title}
-                    sub={s.sub}
+                    sub={[s.last ? `最後のレッスン ${fmtDate(s.last)}` : 'まだレッスンで扱っていない', s.sub].filter(Boolean).join('・')}
                     last={i === songs.length - 1}
                     onPress={() => router.push({ pathname: '/song/[id]', params: { id: s.id } })}
                   />
