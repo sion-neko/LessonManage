@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SwipeDelete, useDeleter } from '@/components/delete-sheet';
 import { FolderHeader } from '@/components/folder-header';
-import { Sheet } from '@/components/sheet';
+import { Dialog, DialogButtons, dialogStyles } from '@/components/dialog';
 import { Blank, ListGroup, ListRow, PlusButton, SectionLabel } from '@/components/ui';
 import { C } from '@/constants/colors';
 import * as repo from '@/db/repo';
@@ -16,7 +16,7 @@ export default function SongsScreen() {
   const del = useDeleter();
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
-  // 足した曲のページは、シートが閉じきってから開く
+  // 足した曲のページは、枠が消えきってから開く
   const added = useRef<string | null>(null);
 
   const add = async () => {
@@ -58,7 +58,7 @@ export default function SongsScreen() {
         }}
       />
 
-      <Sheet
+      <Dialog
         visible={adding}
         onClose={() => setAdding(false)}
         onClosed={() => {
@@ -66,22 +66,27 @@ export default function SongsScreen() {
           added.current = null;
           if (id) router.push({ pathname: '/song/[id]', params: { id } });
         }}>
-        <Text style={styles.sheetTitle}>曲を追加</Text>
-        <TextInput
-          value={title}
-          onChangeText={setTitle}
-          placeholder="曲名"
-          placeholderTextColor={C.muted}
-          autoFocus
-          returnKeyType="done"
-          onSubmitEditing={add}
-          style={styles.input}
-          accessibilityLabel="曲名"
+        <View style={dialogStyles.body}>
+          <Text style={dialogStyles.title}>曲を追加</Text>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="曲名"
+            placeholderTextColor={C.muted}
+            autoFocus
+            returnKeyType="done"
+            onSubmitEditing={add}
+            style={styles.input}
+            accessibilityLabel="曲名"
+          />
+        </View>
+        <DialogButtons
+          buttons={[
+            { label: 'やめる', onPress: () => setAdding(false) },
+            { label: '追加', strong: true, disabled: !title.trim(), onPress: add },
+          ]}
         />
-        <Pressable onPress={add} disabled={!title.trim()} style={[styles.addBtn, !title.trim() && { opacity: 0.4 }]} accessibilityRole="button">
-          <Text style={styles.addText}>追加</Text>
-        </Pressable>
-      </Sheet>
+      </Dialog>
       {del.sheet}
     </View>
   );
@@ -89,8 +94,5 @@ export default function SongsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  sheetTitle: { fontSize: 17, fontWeight: '700', color: C.fg, marginBottom: 12 },
-  input: { height: 48, borderRadius: 12, backgroundColor: C.card, paddingHorizontal: 14, fontSize: 17, color: C.fg },
-  addBtn: { marginTop: 12, height: 54, borderRadius: 14, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
-  addText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  input: { marginTop: 8, height: 40, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: C.line, backgroundColor: C.bg, paddingHorizontal: 10, fontSize: 16, color: C.fg },
 });

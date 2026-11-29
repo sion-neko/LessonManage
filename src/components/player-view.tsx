@@ -4,6 +4,7 @@ import { GestureDetector, type PanGesture } from 'react-native-gesture-handler';
 
 import { Icon } from './icon';
 import { PopupMenu, type Anchor } from './popup-menu';
+import { ConfirmDialog } from './dialog';
 import { Sheet } from './sheet';
 import { useScreenInsets } from './rec-bar';
 import { C } from '@/constants/colors';
@@ -59,13 +60,6 @@ function PlayerBody({
   const [rateSheet, setRateSheet] = useState(false);
   const [chapSheet, setChapSheet] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // 削除の確認シートが閉じきってからやること
-  const afterDelete = useRef<(() => void) | null>(null);
-  const run = (r: { current: (() => void) | null }) => {
-    const f = r.current;
-    r.current = null;
-    f?.();
-  };
   const moreRef = useRef<ComponentRef<typeof Pressable>>(null);
   const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const wave = fakeWave(rec.id, BARS);
@@ -266,31 +260,22 @@ function PlayerBody({
         </Sheet>
       )}
 
-      <Sheet visible={confirmDelete} onClose={() => setConfirmDelete(false)} onClosed={() => run(afterDelete)}>
-        <Text style={styles.sheetTitle}>「{recTitle(data, rec)}」の録音を削除</Text>
-        <Text style={styles.sheetNote}>
-          {lesson
+      {/* 消すと再生画面が閉じるので、確認が消えきってから消す */}
+      <ConfirmDialog
+        visible={confirmDelete}
+        title={`「${recTitle(data, rec)}」の録音を削除`}
+        message={
+          lesson
             ? '元に戻せません。書いた行は残ります（録音の時間は外れます）。名前のないしおりは消えます。'
-            : '元に戻せません。しおりも一緒に消えます。'}
-        </Text>
-        <Pressable
-          onPress={() => {
-            // 消すと再生画面が閉じるので、シートが閉じきってから消す（閉じる途中で画面ごと消すと、シートが下へずれて消える）
-            afterDelete.current = async () => {
-              p.close();
-              const file = await act((db) => repo.deleteRecording(db, rec.id));
-              if (file) deleteRecordingFiles([file]);
-            };
-            setConfirmDelete(false);
-          }}
-          style={styles.danger}
-          accessibilityRole="button">
-          <Text style={styles.dangerText}>削除</Text>
-        </Pressable>
-        <Pressable onPress={() => setConfirmDelete(false)} style={{ alignItems: 'center', paddingVertical: 14 }}>
-          <Text style={{ fontSize: 16, color: C.accentDark }}>やめる</Text>
-        </Pressable>
-      </Sheet>
+            : '元に戻せません。しおりも一緒に消えます。'
+        }
+        onConfirm={async () => {
+          p.close();
+          const file = await act((db) => repo.deleteRecording(db, rec.id));
+          if (file) deleteRecordingFiles([file]);
+        }}
+        onClose={() => setConfirmDelete(false)}
+      />
     </KeyboardAvoidingView>
   );
 }

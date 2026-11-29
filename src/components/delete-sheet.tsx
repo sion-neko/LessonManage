@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Alert, Pressable, StyleSheet, Text } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
@@ -10,23 +10,21 @@ import { fmtDateLong } from '@/lib/date';
 import { useLoadedState } from '@/state/app-state';
 import { usePlayer } from '@/state/player';
 import { useRecorder } from '@/state/recorder';
-import { Sheet } from './sheet';
+import { ConfirmDialog } from './dialog';
 
 type Ask = { title: string; note: string; run: () => Promise<void> };
 
-// レッスン・曲を消すときの確認シート。ページの•••と、一覧のスワイプで同じものを使う。
+// レッスン・曲を消すときの確認（画面の真ん中に出す）。ページの•••と、一覧のスワイプで同じものを使う。
 // 使う画面で const del = useDeleter(); を呼び、del.lesson(l) などで確認を出して、{del.sheet} を画面に置く。
-// leave：消したあとに前の画面へ戻る（そのページから消したとき）。戻るのも消すのも、シートが閉じきってから
+// leave：消したあとに前の画面へ戻る（そのページから消したとき）。戻るのも消すのも、確認が消えきってから
 export function useDeleter() {
   const { data, act } = useLoadedState();
   const player = usePlayer();
   const rec = useRecorder();
   const [ask, setAsk] = useState<Ask | null>(null);
   const [open, setOpen] = useState(false);
-  const confirmed = useRef(false);
 
   const show = (a: Ask) => {
-    confirmed.current = false;
     setAsk(a);
     setOpen(true);
   };
@@ -77,37 +75,12 @@ export function useDeleter() {
     });
   };
 
-  const sheet = (
-    <Sheet
-      visible={open}
-      onClose={() => setOpen(false)}
-      onClosed={() => {
-        const a = ask;
-        setAsk(null);
-        if (confirmed.current && a) a.run();
-        confirmed.current = false;
-      }}>
-      <Text style={styles.title}>{ask?.title}</Text>
-      <Text style={styles.note}>{ask?.note}</Text>
-      <Pressable
-        onPress={() => {
-          confirmed.current = true;
-          setOpen(false);
-        }}
-        style={styles.danger}
-        accessibilityRole="button">
-        <Text style={styles.dangerText}>削除</Text>
-      </Pressable>
-      <Pressable onPress={() => setOpen(false)} style={styles.cancel} accessibilityRole="button">
-        <Text style={styles.cancelText}>やめる</Text>
-      </Pressable>
-    </Sheet>
-  );
+  const sheet = <ConfirmDialog visible={open} title={ask?.title ?? ''} message={ask?.note} onConfirm={() => ask?.run()} onClose={() => setOpen(false)} />;
 
   return { lesson, song, sheet };
 }
 
-// 一覧の行：左へスワイプすると右に赤い「削除」が出る（iPhone のメモ・メールと同じ）。押すと確認シート
+// 一覧の行：左へスワイプすると右に赤い「削除」が出る（iPhone のメモ・メールと同じ）。押すと確認を出す
 export function SwipeDelete({ onDelete, children }: { onDelete: () => void; children: ReactNode }) {
   return (
     <ReanimatedSwipeable
@@ -133,12 +106,6 @@ export function SwipeDelete({ onDelete, children }: { onDelete: () => void; chil
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 17, fontWeight: '700', color: C.fg },
-  note: { marginTop: 6, marginBottom: 8, fontSize: 14, lineHeight: 21, color: C.muted },
-  danger: { marginTop: 8, height: 54, borderRadius: 14, backgroundColor: C.rec, alignItems: 'center', justifyContent: 'center' },
-  dangerText: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  cancel: { alignItems: 'center', paddingVertical: 14 },
-  cancelText: { fontSize: 16, color: C.accentDark },
   swipeBtn: { width: 84, backgroundColor: C.rec, alignItems: 'center', justifyContent: 'center' },
   swipeText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

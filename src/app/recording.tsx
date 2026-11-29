@@ -5,7 +5,7 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, typ
 
 import { Icon } from '@/components/icon';
 import { PopupMenu, type Anchor } from '@/components/popup-menu';
-import { Sheet } from '@/components/sheet';
+import { ConfirmDialog } from '@/components/dialog';
 import { SongPicker, songTitle, type SongChoice } from '@/components/song-picker';
 import { useScreenInsets } from '@/components/rec-bar';
 import { C } from '@/constants/colors';
@@ -45,8 +45,6 @@ export default function RecordingScreen() {
   const [memoOpen, setMemoOpen] = useState(false);
   const [menu, setMenu] = useState<Anchor | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  // 破棄の確認シートが閉じきってから捨てて閉じる（閉じる途中で画面ごと消すと、シートが下へずれて消える）
-  const afterDiscard = useRef(false);
   const moreRef = useRef<ComponentRef<typeof Pressable>>(null);
   const [stopping, setStopping] = useState(false);
 
@@ -285,29 +283,14 @@ export default function RecordingScreen() {
           { key: 'discard', label: '破棄', icon: 'close', onPress: () => setConfirmDiscard(true) },
         ]}
       />
-      <Sheet
+      <ConfirmDialog
         visible={confirmDiscard}
+        title="この録音を破棄"
+        message="録った音は保存されず、元に戻せません。"
+        confirmLabel="破棄"
+        onConfirm={discard}
         onClose={() => setConfirmDiscard(false)}
-        onClosed={() => {
-          if (!afterDiscard.current) return;
-          afterDiscard.current = false;
-          discard();
-        }}>
-        <Text style={styles.sheetTitle}>この録音を破棄</Text>
-        <Text style={styles.sheetNote}>録った音は保存されず、元に戻せません。</Text>
-        <Pressable
-          onPress={() => {
-            afterDiscard.current = true;
-            setConfirmDiscard(false);
-          }}
-          style={styles.danger}
-          accessibilityRole="button">
-          <Text style={styles.dangerText}>破棄</Text>
-        </Pressable>
-        <Pressable onPress={() => setConfirmDiscard(false)} style={{ alignItems: 'center', paddingVertical: 14 }} accessibilityRole="button">
-          <Text style={{ fontSize: 16, color: C.accentDark }}>やめる</Text>
-        </Pressable>
-      </Sheet>
+      />
     </Pressable>
   );
 }
@@ -416,10 +399,6 @@ const styles = StyleSheet.create({
   waveBar: { width: 5, borderRadius: 3, backgroundColor: '#3a3a3c' },
   moreWrap: { width: 70, alignItems: 'flex-end' },
   more: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  sheetTitle: { fontSize: 17, fontWeight: '700', color: C.fg },
-  sheetNote: { marginTop: 6, marginBottom: 8, fontSize: 14, lineHeight: 21, color: C.muted },
-  danger: { marginTop: 8, height: 54, borderRadius: 14, backgroundColor: C.rec, alignItems: 'center', justifyContent: 'center' },
-  dangerText: { color: '#fff', fontSize: 17, fontWeight: '700' },
   btnWrap: { flexDirection: 'row', alignItems: 'center', paddingTop: 12, paddingHorizontal: 16 },
   side: { flex: 1, alignItems: 'center', paddingBottom: 22 },
   mainCol: { alignItems: 'center', gap: 6 },
