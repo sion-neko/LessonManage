@@ -113,7 +113,8 @@ export const dialogStyles = StyleSheet.create({
 const styles = StyleSheet.create({
   wrap: { flex: 1, justifyContent: 'center', paddingHorizontal: 44 },
   dim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
-  box: { backgroundColor: C.card, borderRadius: 14, overflow: 'hidden' },
+  // 幅の広い画面でも iPhone の確認くらいの幅にとどめる
+  box: { alignSelf: 'center', width: '100%', maxWidth: 320, backgroundColor: C.card, borderRadius: 14, overflow: 'hidden' },
   body: dialogStyles.body,
   title: dialogStyles.title,
   message: { fontSize: 14, lineHeight: 20, color: C.fg, textAlign: 'center' },
