@@ -400,7 +400,8 @@ const styles = StyleSheet.create({
   song: { color: C.fg, fontSize: 26, fontWeight: '800', flexShrink: 1, textAlign: 'center' },
   memo: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', paddingVertical: 4 },
   memoText: { color: C.muted, fontSize: 17, lineHeight: 24, flexShrink: 1 },
-  memoInput: { alignSelf: 'stretch', textAlign: 'center', fontSize: 17, lineHeight: 24, color: C.fg, minHeight: 72, maxHeight: 120, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: C.hl, textAlignVertical: 'top' },
+  // 書くときも枠は出さず、表示と同じ場所・同じ大きさの文字で、その場で書き足していく形
+  memoInput: { alignSelf: 'stretch', textAlign: 'center', fontSize: 17, lineHeight: 24, color: C.fg, maxHeight: 120, paddingVertical: 4, paddingHorizontal: 0 },
   cap: { color: C.accent, fontSize: 12, fontWeight: '700' },
   big: { color: C.fg, fontSize: 18, fontWeight: '700', lineHeight: 26 },
   mid: { color: '#3a3a3c', fontSize: 15, lineHeight: 22 },
