@@ -21,7 +21,7 @@ const BAR_MIN = 6;
 const CARD = Platform.OS === 'ios';
 
 // 録音の画面（白。ほかの画面と同じ）。録音中はふつう操作しないので、画面はできるだけ単純にする。
-// 左上の「閉じる」：録っている間は録音したまま前の画面に戻る（下に赤い帯が出る）。一時停止中は保存して閉じる。
+// 左上の「閉じる」：録音はそのまま（一時停止中なら一時停止のまま）で前の画面に戻る（下に赤い帯が出る）。保存は右下の「保存」。
 // 個人練・曲の録音は、録る前の状態で開く：曲を選び、メモを書いて、赤丸で録り始める（docs/requirements.md「録音」）。
 // 選んだ曲名と、やること・その曲で学んだことを大きく出す（練習しながら見られるように）。止めたら保存して閉じる
 // 開き方：個人練は ?lessonId=、曲ページからは ?songId=。何も付けないと、録っている録音を出す
@@ -70,16 +70,10 @@ export default function RecordingScreen() {
   };
   // 真ん中のボタン：録る前は録り始め、録っている間は一時停止、一時停止中は続きを録る（iPhone のボイスメモと同じ）
   const main = () => (!recording ? begin() : paused ? rec.resume() : rec.pause());
-  // 閉じる：録っている間は録音したまま戻る（どの画面にも赤い帯が出る）。一時停止中は、録り終えたものとして保存して閉じる。
+  // 閉じる：録っている間も一時停止中も、録音はそのままで前の画面に戻る（どの画面にも赤い帯が出る。帯から戻れる）
+  const close = () => router.back();
+  // 右下の「保存」：止めて保存して閉じる。
   // ホームから録ったときは、保存した録音が並ぶところ（曲ページの録音、曲なしならレッスンページの個人練）を開く
-  const close = async () => {
-    if (!paused) {
-      router.back();
-      return;
-    }
-    await save();
-  };
-  // 止めて保存して閉じる（•••の「保存して閉じる」と、一時停止中の「閉じる」）
   const save = async () => {
     setStopping(true);
     const saved = rec.target;
@@ -127,8 +121,8 @@ export default function RecordingScreen() {
     // メモを書いている間に、ほかのところを押すとキーボードを閉じる
     // iOS はカードの形で出るので、上の余白は画面の端からではなくカードの端から。上に引き手を出して、下に引けば閉じると分かるように
     <Pressable style={[styles.screen, { paddingTop: CARD ? 6 : insets.top }]} onPress={Keyboard.dismiss} accessible={false}>
-      {/* 下に引いて閉じる：録る前と録っている間はできる（閉じても録音は続く）。一時停止中は「閉じる」で保存するので引けない */}
-      <Stack.Screen options={{ gestureEnabled: !paused && !stopping }} />
+      {/* 下に引いても閉じられる（「閉じる」と同じ。録音はそのまま続く） */}
+      <Stack.Screen options={{ gestureEnabled: !stopping }} />
       {CARD && <View style={styles.grip} />}
       <View style={styles.bar}>
         <Pressable onPress={close} disabled={stopping} style={styles.close} hitSlop={8} accessibilityRole="button">
