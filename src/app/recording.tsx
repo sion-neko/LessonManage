@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { PopupMenu, type Anchor } from '@/components/popup-menu';
+import { Sheet } from '@/components/sheet';
 import { SongPicker, songTitle, type SongChoice } from '@/components/song-picker';
 import { useScreenInsets } from '@/components/rec-bar';
 import { C } from '@/constants/colors';
@@ -41,6 +43,11 @@ export default function RecordingScreen() {
   const [linkLesson, setLinkLesson] = useState(rec.target?.linkLesson ?? true);
   const [picker, setPicker] = useState(false);
   const [memoOpen, setMemoOpen] = useState(false);
+  const [menu, setMenu] = useState<Anchor | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // 破棄の確認シートが閉じきってから捨てて閉じる（閉じる途中で画面ごと消すと、シートが下へずれて消える）
+  const afterDiscard = useRef(false);
+  const moreRef = useRef<ComponentRef<typeof Pressable>>(null);
   const [stopping, setStopping] = useState(false);
 
   const t = rec.target;
@@ -73,6 +80,10 @@ export default function RecordingScreen() {
       router.back();
       return;
     }
+    await save();
+  };
+  // 止めて保存して閉じる（•••の「保存して閉じる」と、一時停止中の「閉じる」）
+  const save = async () => {
     setStopping(true);
     const saved = rec.target;
     const id = await rec.stop();
@@ -80,6 +91,11 @@ export default function RecordingScreen() {
     if (!id || !saved || params.from !== 'home') return;
     if (saved.songId) router.push({ pathname: '/song/[id]', params: { id: saved.songId, view: 'rec' } });
     else if (saved.lessonId) router.push({ pathname: '/lesson/[id]', params: { id: saved.lessonId, view: 'pr' } });
+  };
+  const discard = async () => {
+    setStopping(true);
+    await rec.discard();
+    router.back();
   };
   const changeNote = (v: string) => {
     setNote(v);
@@ -110,7 +126,8 @@ export default function RecordingScreen() {
       : [];
 
   return (
-    <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    // キーボードが出ても画面は縮めない（縮めると、メモと時間・音の大きさが重なる）。メモは上にあるので隠れない
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.bar}>
         <Pressable onPress={close} disabled={stopping} style={styles.close} hitSlop={8} accessibilityRole="button">
           <Icon name="closeDown" size={18} color={C.accent} />
@@ -119,7 +136,21 @@ export default function RecordingScreen() {
         <Text style={styles.barTitle} numberOfLines={1}>
           {title}
         </Text>
-        <View style={{ width: 70 }} />
+        {/* •••：保存して閉じる・破棄。録り始めてから出す */}
+        <View style={styles.moreWrap}>
+          {recording && (
+            <Pressable
+              ref={moreRef}
+              onPress={() => moreRef.current?.measureInWindow((x, y, w, h) => setMenu({ top: y + h + 6, right: 12 }))}
+              disabled={stopping}
+              style={styles.more}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="そのほか">
+              <Icon name="more" size={22} color={C.accent} />
+            </Pressable>
+          )}
+        </View>
       </View>
 
       {/* 上：曲名と、その下に小さくメモ（タップするとその場で書ける） */}
@@ -143,6 +174,8 @@ export default function RecordingScreen() {
               value={note}
               onChangeText={changeNote}
               autoFocus
+              multiline
+              submitBehavior="blurAndSubmit"
               onBlur={() => setMemoOpen(false)}
               onSubmitEditing={() => setMemoOpen(false)}
               returnKeyType="done"
@@ -151,8 +184,8 @@ export default function RecordingScreen() {
             />
           ) : (
             <Pressable onPress={() => setMemoOpen(true)} style={styles.memo} hitSlop={8} accessibilityRole="button" accessibilityLabel="メモを書く">
-              <Icon name="pen" size={13} color={note ? C.fg : C.muted} />
-              <Text style={[styles.memoText, !!note && { color: C.fg }]} numberOfLines={2}>
+              <Icon name="pen" size={15} color={note ? C.fg : C.muted} />
+              <Text style={[styles.memoText, !!note && { color: C.fg }]} numberOfLines={3}>
                 {note || 'メモ'}
               </Text>
             </Pressable>
@@ -175,7 +208,6 @@ export default function RecordingScreen() {
         <RecTime elapsed={rec.elapsed} running={recording && !paused} style={[styles.time, !recording && { color: C.chevron }]} />
         {/* 音の大きさ：真ん中の棒がその場で伸び縮みする。録る前・一時停止中は低く止まる */}
         <Wave elapsed={rec.elapsed} level={rec.level} active={recording && !paused} />
-        <Text style={[styles.hint, !recording && { opacity: 0 }]}>録音中は画面が消えないようにしています</Text>
       </View>
 
       {/* 下：やること・学んだこと（練習しながら見られるように）。多いときはこの中でスクロール */}
@@ -242,7 +274,40 @@ export default function RecordingScreen() {
           onClose={() => setPicker(false)}
         />
       )}
-    </KeyboardAvoidingView>
+
+      <PopupMenu
+        visible={!!menu}
+        anchor={menu}
+        onClose={() => setMenu(null)}
+        items={[
+          { key: 'save', label: '保存して閉じる', icon: 'check', onPress: save },
+          { key: 'discard', label: '破棄', icon: 'close', onPress: () => setConfirmDiscard(true) },
+        ]}
+      />
+      <Sheet
+        visible={confirmDiscard}
+        onClose={() => setConfirmDiscard(false)}
+        onClosed={() => {
+          if (!afterDiscard.current) return;
+          afterDiscard.current = false;
+          discard();
+        }}>
+        <Text style={styles.sheetTitle}>この録音を破棄</Text>
+        <Text style={styles.sheetNote}>録った音は保存されず、元に戻せません。</Text>
+        <Pressable
+          onPress={() => {
+            afterDiscard.current = true;
+            setConfirmDiscard(false);
+          }}
+          style={styles.danger}
+          accessibilityRole="button">
+          <Text style={styles.dangerText}>破棄</Text>
+        </Pressable>
+        <Pressable onPress={() => setConfirmDiscard(false)} style={{ alignItems: 'center', paddingVertical: 14 }} accessibilityRole="button">
+          <Text style={{ fontSize: 16, color: C.accentDark }}>やめる</Text>
+        </Pressable>
+      </Sheet>
+    </View>
   );
 }
 
@@ -333,9 +398,9 @@ const styles = StyleSheet.create({
   head: { alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingTop: 12 },
   songRow: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
   song: { color: C.fg, fontSize: 26, fontWeight: '800', flexShrink: 1, textAlign: 'center' },
-  memo: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%', paddingVertical: 2 },
-  memoText: { color: C.muted, fontSize: 15, flexShrink: 1 },
-  memoInput: { alignSelf: 'stretch', textAlign: 'center', fontSize: 15, color: C.fg, paddingVertical: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+  memo: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', paddingVertical: 4 },
+  memoText: { color: C.muted, fontSize: 17, lineHeight: 24, flexShrink: 1 },
+  memoInput: { alignSelf: 'stretch', textAlign: 'center', fontSize: 17, lineHeight: 24, color: C.fg, minHeight: 72, maxHeight: 120, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10, backgroundColor: C.hl, textAlignVertical: 'top' },
   cap: { color: C.accent, fontSize: 12, fontWeight: '700' },
   big: { color: C.fg, fontSize: 18, fontWeight: '700', lineHeight: 26 },
   mid: { color: '#3a3a3c', fontSize: 15, lineHeight: 22 },
@@ -347,7 +412,12 @@ const styles = StyleSheet.create({
   time: { color: C.fg, fontSize: 64, fontWeight: '300', fontVariant: ['tabular-nums'] },
   wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: WAVE_H },
   waveBar: { width: 5, borderRadius: 3, backgroundColor: '#3a3a3c' },
-  hint: { color: C.muted, fontSize: 12 },
+  moreWrap: { width: 70, alignItems: 'flex-end' },
+  more: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  sheetTitle: { fontSize: 17, fontWeight: '700', color: C.fg },
+  sheetNote: { marginTop: 6, marginBottom: 8, fontSize: 14, lineHeight: 21, color: C.muted },
+  danger: { marginTop: 8, height: 54, borderRadius: 14, backgroundColor: C.rec, alignItems: 'center', justifyContent: 'center' },
+  dangerText: { color: '#fff', fontSize: 17, fontWeight: '700' },
   btnWrap: { flexDirection: 'row', alignItems: 'center', paddingTop: 12, paddingHorizontal: 16 },
   side: { flex: 1, alignItems: 'center', paddingBottom: 22 },
   mainCol: { alignItems: 'center', gap: 6 },

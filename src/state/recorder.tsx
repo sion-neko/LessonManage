@@ -11,7 +11,7 @@ import { Alert } from 'react-native';
 
 import * as repo from '@/db/repo';
 import type { Recording } from '@/data/types';
-import { keepRecording } from '@/lib/audio-files';
+import { deleteTempRecording, keepRecording } from '@/lib/audio-files';
 import { todayYmd } from '@/lib/date';
 import { newId } from '@/lib/id';
 import { useAppState } from './app-state';
@@ -50,6 +50,8 @@ type RecorderState = {
   update: (patch: Partial<Pick<RecTarget, 'note' | 'linkLesson'>>) => void;
   /** 止めて保存し、保存した録音の ID を返す */
   stop: () => Promise<string | null>;
+  /** 止めて、保存せずに捨てる */
+  discard: () => Promise<void>;
 };
 
 const Ctx = createContext<RecorderState | null>(null);
@@ -142,6 +144,23 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     }
   }, [act, recorder, status.durationMillis, target]);
 
+  const discard = useCallback(async () => {
+    if (!target || busy.current) return;
+    busy.current = true;
+    setPaused(false);
+    try {
+      await recorder.stop().catch(() => {});
+      Promise.resolve()
+        .then(() => deactivateKeepAwake(KEEP_AWAKE))
+        .catch(() => {});
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      deleteTempRecording(recorder.uri);
+    } finally {
+      setTarget(null);
+      busy.current = false;
+    }
+  }, [recorder, target]);
+
   const update = useCallback((patch: Partial<Pick<RecTarget, 'note' | 'linkLesson'>>) => {
     setTarget((t) => (t ? { ...t, ...patch } : t));
   }, []);
@@ -149,8 +168,8 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   // metering は dB（-160〜0）。-60dB 以下を 0 として 0〜1 に
   const level = status.metering == null ? 0 : Math.max(0, Math.min(1, (status.metering + 60) / 60));
   const value = useMemo<RecorderState>(
-    () => ({ target, elapsed: target ? status.durationMillis / 1000 : 0, level: target && !paused ? level : 0, start, paused, pause, resume, update, stop }),
-    [target, status.durationMillis, level, start, paused, pause, resume, update, stop],
+    () => ({ target, elapsed: target ? status.durationMillis / 1000 : 0, level: target && !paused ? level : 0, start, paused, pause, resume, update, stop, discard }),
+    [target, status.durationMillis, level, start, paused, pause, resume, update, stop, discard],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

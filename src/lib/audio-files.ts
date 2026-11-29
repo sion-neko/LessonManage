@@ -28,6 +28,17 @@ export function recordingUri(file: string): string {
   return new File(Paths.document, DIR, file).uri;
 }
 
+/** 破棄した録音の、まだ移していない一時ファイルを消す */
+export function deleteTempRecording(tempUri: string | null) {
+  if (Platform.OS === 'web' || !tempUri) return;
+  try {
+    const file = new File(tempUri);
+    if (file.exists) file.delete();
+  } catch {
+    // 見つからないファイルは気にしない
+  }
+}
+
 export function deleteRecordingFiles(files: string[]) {
   if (Platform.OS === 'web') return;
   for (const f of files) {
