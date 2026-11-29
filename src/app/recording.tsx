@@ -1,7 +1,7 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { ConfirmDialog } from '@/components/dialog';
@@ -17,6 +17,8 @@ import { useRecorder, type RecTarget } from '@/state/recorder';
 const BARS = 15;
 const WAVE_H = 80;
 const BAR_MIN = 6;
+// iOS は録音の画面をカードの形で出す（_layout.tsx の presentation: 'modal'）
+const CARD = Platform.OS === 'ios';
 
 // 録音の画面（白。ほかの画面と同じ）。録音中はふつう操作しないので、画面はできるだけ単純にする。
 // 左上の「閉じる」：録っている間は録音したまま前の画面に戻る（下に赤い帯が出る）。一時停止中は保存して閉じる。
@@ -123,7 +125,11 @@ export default function RecordingScreen() {
   return (
     // キーボードが出ても画面は縮めない（縮めると、メモと時間・音の大きさが重なる）。メモは上にあるので隠れない。
     // メモを書いている間に、ほかのところを押すとキーボードを閉じる
-    <Pressable style={[styles.screen, { paddingTop: insets.top }]} onPress={Keyboard.dismiss} accessible={false}>
+    // iOS はカードの形で出るので、上の余白は画面の端からではなくカードの端から。上に引き手を出して、下に引けば閉じると分かるように
+    <Pressable style={[styles.screen, { paddingTop: CARD ? 6 : insets.top }]} onPress={Keyboard.dismiss} accessible={false}>
+      {/* 下に引いて閉じる：録る前と録っている間はできる（閉じても録音は続く）。一時停止中は「閉じる」で保存するので引けない */}
+      <Stack.Screen options={{ gestureEnabled: !paused && !stopping }} />
+      {CARD && <View style={styles.grip} />}
       <View style={styles.bar}>
         <Pressable onPress={close} disabled={stopping} style={styles.close} hitSlop={8} accessibilityRole="button">
           <Icon name="closeDown" size={18} color={C.accent} />
@@ -367,6 +373,7 @@ function draftFrom(data: ReturnType<typeof useLoadedState>['data'], params: { le
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.card },
+  grip: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: C.line },
   bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10 },
   close: { width: 70, flexDirection: 'row', alignItems: 'center', gap: 2 },
   closeText: { color: C.accent, fontSize: 16 },

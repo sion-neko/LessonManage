@@ -59,12 +59,13 @@ export default function RootLayout() {
                           sheetAllowedDetents: [0.6, 1],
                         }}
                       />
+                      {/* 録音の画面：下からカードで出て、後ろの画面が少し奥へ下がる（iPhone のボイスメモ・メモと同じ）。
+                          下に引いて閉じられるかは、録音の画面の側で決める（一時停止中は閉じるボタンで保存するので引けない） */}
                       <Stack.Screen
                         name="recording"
                         options={{
                           headerShown: false,
-                          presentation: 'fullScreenModal',
-                          gestureEnabled: false,
+                          presentation: 'modal',
                         }}
                       />
                     </Stack>
