@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -10,8 +11,11 @@ import { fmtDate } from '@/lib/date';
 import { lessonsOf, topicLabel, useLoadedState } from '@/state/app-state';
 import { useRecorder, type RecTarget } from '@/state/recorder';
 
-// 波形の棒の数。0.1秒に1本。右端から左へ流す（iPhone のボイスメモと同じ）。画面の幅より多めに持って、はみ出たぶんは切る
-const BARS = 80;
+// 音の大きさの表示：流さずに、その場で伸び縮みする棒（流れる波形はどうしてもかくついたのでやめた）。
+// 真ん中ほど高く、端ほど低い。棒ごとに少しずつ違う動きにして、生きている感じを出す
+const BARS = 15;
+const WAVE_H = 80;
+const BAR_MIN = 6;
 
 // 録音の画面（白。ほかの画面と同じ）。録音中はふつう操作しないので、画面はできるだけ単純にする。
 // 左上の「閉じる」：録っている間は録音したまま前の画面に戻る（下に赤い帯が出る）。一時停止中は保存して閉じる。
@@ -37,20 +41,10 @@ export default function RecordingScreen() {
   const [linkLesson, setLinkLesson] = useState(rec.target?.linkLesson ?? true);
   const [picker, setPicker] = useState(false);
   const [memoOpen, setMemoOpen] = useState(false);
-  // 録り始めは空。新しい音は右端に出て、左へ流れていく（iPhone のボイスメモと同じ）
-  const [levels, setLevels] = useState<number[]>([]);
-  const last = useRef(-1);
   const [stopping, setStopping] = useState(false);
 
   const t = rec.target;
   const recording = !!t;
-
-  // 音の大きさを右から流す
-  useEffect(() => {
-    if (!t || rec.elapsed === last.current) return;
-    last.current = rec.elapsed;
-    setLevels((v) => [...v.slice(-(BARS - 1)), Math.max(0.06, rec.level)]);
-  }, [rec.elapsed, rec.level, t]);
 
   // 録っておらず、録る前でもない（別の画面で完了したなど）なら閉じる
   useEffect(() => {
@@ -68,7 +62,6 @@ export default function RecordingScreen() {
 
   const begin = async () => {
     if (!draft) return;
-    setLevels([]);
     await rec.start({ ...draft, songId: choice, note, linkLesson });
   };
   // 真ん中のボタン：録る前は録り始め、録っている間は一時停止、一時停止中は続きを録る（iPhone のボイスメモと同じ）
@@ -180,12 +173,8 @@ export default function RecordingScreen() {
           <Text style={[styles.stateText, paused && { color: C.muted }]}>{paused ? '一時停止中' : '録音中'}</Text>
         </View>
         <RecTime elapsed={rec.elapsed} running={recording && !paused} style={[styles.time, !recording && { color: C.chevron }]} />
-        {/* 波形：新しい音は右端に出て、左へ流れていく（真ん中の線はなし） */}
-        <View style={styles.wave}>
-          {levels.map((v, i) => (
-            <View key={i} style={[styles.waveBar, { height: `${Math.round(v * 100)}%` }]} />
-          ))}
-        </View>
+        {/* 音の大きさ：真ん中の棒がその場で伸び縮みする。録る前・一時停止中は低く止まる */}
+        <Wave elapsed={rec.elapsed} level={rec.level} active={recording && !paused} />
         <Text style={[styles.hint, !recording && { opacity: 0 }]}>録音中は画面が消えないようにしています</Text>
       </View>
 
@@ -260,6 +249,31 @@ export default function RecordingScreen() {
 // 録音中の時間。iPhone のボイスメモと同じく 00:05.43 の形で、0.01秒まで刻々と進める。
 // 録音から時間を受け取るのは0.1秒ごとなので、その間は画面の描きかえごとに、受け取ってからの経過を足して数える
 // （画面全体を描きかえないよう、時間の文字だけをこの中で動かす）
+// 音の大きさを、並べた棒の高さで見せる。届くたびに各棒の高さを0.15秒かけてなめらかに変える。
+// 棒ごとの高さ＝音の大きさ×真ん中ほど高い形×毎回少し揺らす数（同じ形のまま上下するだけだと機械っぽいので）
+function Wave({ elapsed, level, active }: { elapsed: number; level: number; active: boolean }) {
+  return (
+    <View style={styles.wave}>
+      {Array.from({ length: BARS }, (_, i) => (
+        <WaveBar key={i} i={i} elapsed={elapsed} level={level} active={active} />
+      ))}
+    </View>
+  );
+}
+
+function WaveBar({ i, elapsed, level, active }: { i: number; elapsed: number; level: number; active: boolean }) {
+  const h = useSharedValue(BAR_MIN);
+  useEffect(() => {
+    const x = (i - (BARS - 1) / 2) / ((BARS - 1) / 2); // -1〜1
+    const shape = 0.35 + 0.65 * Math.cos((x * Math.PI) / 2);
+    const jitter = 0.7 + 0.3 * Math.random();
+    const to = active ? BAR_MIN + (WAVE_H - BAR_MIN) * Math.min(1, level * 1.2) * shape * jitter : BAR_MIN;
+    h.set(withTiming(to, { duration: active ? 150 : 300, easing: Easing.out(Easing.quad) }));
+  }, [i, elapsed, level, active, h]);
+  const style = useAnimatedStyle(() => ({ height: h.get() }));
+  return <Animated.View style={[styles.waveBar, style]} />;
+}
+
 function RecTime({ elapsed, running, style }: { elapsed: number; running: boolean; style: StyleProp<TextStyle> }) {
   const [shown, setShown] = useState(elapsed);
   const base = useRef({ sec: elapsed, at: Date.now() });
@@ -331,8 +345,8 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.rec },
   stateText: { color: C.rec, fontSize: 14, fontWeight: '600' },
   time: { color: C.fg, fontSize: 64, fontWeight: '300', fontVariant: ['tabular-nums'] },
-  wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 2, height: 80, alignSelf: 'stretch', paddingHorizontal: 16, overflow: 'hidden' },
-  waveBar: { width: 3, borderRadius: 2, backgroundColor: '#3a3a3c' },
+  wave: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: WAVE_H },
+  waveBar: { width: 5, borderRadius: 3, backgroundColor: '#3a3a3c' },
   hint: { color: C.muted, fontSize: 12 },
   btnWrap: { flexDirection: 'row', alignItems: 'center', paddingTop: 12, paddingHorizontal: 16 },
   side: { flex: 1, alignItems: 'center', paddingBottom: 22 },
