@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { PopupMenu, type Anchor } from '@/components/popup-menu';
@@ -126,8 +126,9 @@ export default function RecordingScreen() {
       : [];
 
   return (
-    // キーボードが出ても画面は縮めない（縮めると、メモと時間・音の大きさが重なる）。メモは上にあるので隠れない
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    // キーボードが出ても画面は縮めない（縮めると、メモと時間・音の大きさが重なる）。メモは上にあるので隠れない。
+    // メモを書いている間に、ほかのところを押すとキーボードを閉じる
+    <Pressable style={[styles.screen, { paddingTop: insets.top }]} onPress={Keyboard.dismiss} accessible={false}>
       <View style={styles.bar}>
         <Pressable onPress={close} disabled={stopping} style={styles.close} hitSlop={8} accessibilityRole="button">
           <Icon name="closeDown" size={18} color={C.accent} />
@@ -307,7 +308,7 @@ export default function RecordingScreen() {
           <Text style={{ fontSize: 16, color: C.accentDark }}>やめる</Text>
         </Pressable>
       </Sheet>
-    </View>
+    </Pressable>
   );
 }
 
