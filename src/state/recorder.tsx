@@ -11,7 +11,7 @@ import { Alert } from 'react-native';
 
 import * as repo from '@/db/repo';
 import type { Recording } from '@/data/types';
-import { deleteTempRecording, keepRecording } from '@/lib/audio-files';
+import { deleteRecordingFiles, deleteTempRecording, keepRecording } from '@/lib/audio-files';
 import { todayYmd } from '@/lib/date';
 import { newId } from '@/lib/id';
 import { useAppState } from './app-state';
@@ -78,7 +78,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
         const perm = await requestRecordingPermissionsAsync();
         if (!perm.granted) {
           Alert.alert('マイクが使えません', '設定アプリで、このアプリのマイクをオンにしてください。');
-          return false;
+          return false; // まだ pauseForRecording していない
         }
         // 録音を始めると、流していた録音は一時停止になる（再生バーは録音が終わるまで隠れる）
         player.pauseForRecording();
@@ -90,6 +90,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
         return true;
       } catch (e) {
         Alert.alert('録音を始められませんでした', String(e));
+        player.endRecording();
         return false;
       } finally {
         busy.current = false;
@@ -110,10 +111,21 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     setPaused(false);
   }, [recorder, target, paused]);
 
+  // 保存しなかったレッスン録音のために書いた時間（行の at・しおり・チャプター）を片付ける
+  const forgetLessonTimes = useCallback(
+    async (t: RecTarget) => {
+      if (t.kind !== 'lesson' || !t.lessonId) return;
+      const lessonId = t.lessonId;
+      await act((db) => repo.clearUnsavedLessonTimes(db, lessonId)).catch(() => {});
+    },
+    [act],
+  );
+
   const stop = useCallback(async () => {
     if (!target || busy.current) return null;
     busy.current = true;
     setPaused(false);
+    let file: string | null = null;
     try {
       const duration = recorder.currentTime || status.durationMillis / 1000;
       await recorder.stop();
@@ -124,29 +136,36 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
       const uri = recorder.uri;
       setTarget(null);
+      player.endRecording();
       if (!uri) {
         Alert.alert('録音を保存できませんでした', 'ファイルが見つかりません。');
+        await forgetLessonTimes(target);
         return null;
       }
       const id = newId('r');
-      const file = await keepRecording(uri, id);
+      file = await keepRecording(uri, id);
+      const saved = file;
       const { folderId, songId } = target;
       // 曲ページから録って「レッスン後の個人練」を外したときは、レッスンと関係ない曲の録音にする
       const unlink = target.fromSong && target.linkLesson === false;
       const kind = unlink ? 'song' : target.kind;
       const lessonId = unlink ? null : target.lessonId;
       const note = target.note?.trim() ?? '';
-      await act((db) => repo.addRecording(db, { id, kind, folderId, lessonId, songId, date: todayYmd(), duration, note, file }));
+      await act((db) => repo.addRecording(db, { id, kind, folderId, lessonId, songId, date: todayYmd(), duration, note, file: saved }));
       setJustSaved({ id, at: Date.now() });
       return id;
     } catch (e) {
       Alert.alert('録音を保存できませんでした', String(e));
       setTarget(null);
+      player.endRecording();
+      // 移したファイルがどこからも使われずに残らないように
+      if (file) deleteRecordingFiles([file]);
+      await forgetLessonTimes(target);
       return null;
     } finally {
       busy.current = false;
     }
-  }, [act, recorder, status.durationMillis, target]);
+  }, [act, recorder, status.durationMillis, target, player, forgetLessonTimes]);
 
   const discard = useCallback(async () => {
     if (!target || busy.current) return;
@@ -159,11 +178,13 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
         .catch(() => {});
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
       deleteTempRecording(recorder.uri);
+      await forgetLessonTimes(target);
     } finally {
       setTarget(null);
+      player.endRecording();
       busy.current = false;
     }
-  }, [recorder, target]);
+  }, [recorder, target, player, forgetLessonTimes]);
 
   const update = useCallback((patch: Partial<Pick<RecTarget, 'note' | 'linkLesson'>>) => {
     setTarget((t) => (t ? { ...t, ...patch } : t));

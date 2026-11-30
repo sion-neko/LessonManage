@@ -40,7 +40,11 @@ export default function TimelineScreen() {
   let from = '';
   if (period !== 'all') {
     const d = new Date();
+    const day = d.getDate();
+    d.setDate(1);
     d.setMonth(d.getMonth() - (period === 'm1' ? 1 : 3));
+    // 3/31 の1か月前は 2/28（日付があふれて 3/3 にならないように、その月の末日でとめる）
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
     from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 

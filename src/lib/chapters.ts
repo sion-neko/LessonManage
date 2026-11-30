@@ -10,7 +10,9 @@ function points(l: Lesson): Point[] {
     .filter((n) => n.at != null)
     .map((n) => ({ at: n.at as number, topicKey: n.topicKey, manual: false }))
     .concat(l.chapterCuts.map((c) => ({ at: c.at, topicKey: c.topicKey, manual: true })))
-    .sort((a, b) => a.at - b.at || Number(a.manual) - Number(b.manual));
+    .sort((a, b) => a.at - b.at || Number(a.manual) - Number(b.manual))
+    // 同じ秒に点が2つあるときは後ろ（選び直しのほう）だけ使う。幅 0 の区間ができないように
+    .filter((p, i, ps) => i === ps.length - 1 || ps[i + 1].at !== p.at);
 }
 
 /** その時間のトピック（なければ null＝トピックなし） */

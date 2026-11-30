@@ -30,8 +30,10 @@ type PlayerState = {
   close: () => void;
   /** 流していなくても再生バーを出す（再生画面を閉じたとき、バーへ縮めて戻すため） */
   showBar: () => void;
-  /** 録音を始めるときに一時停止する */
+  /** 録音を始めるときに一時停止する。録音が終わるまで再生できなくする */
   pauseForRecording: () => void;
+  /** 録音が終わった（また再生できる） */
+  endRecording: () => void;
 };
 
 const Ctx = createContext<PlayerState | null>(null);
@@ -43,10 +45,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [barShown, setBarShown] = useState(false);
   const [rate, setRateState] = useState(1);
   const pendingSeek = useRef<number | null>(null);
+  // 別の録音に差し替えて、まだ読み込み中か（前の録音の isLoaded=true が残っているあいだに位置を合わせないため）
+  const loading = useRef(false);
+  // 録音中は再生しない（再生すると音声モードが録音不可になり、録音が切れる）
+  const recording = useRef(false);
 
   const load = useCallback(
     (r: Recording) => {
       if (recId === r.id) return;
+      loading.current = true;
+      pendingSeek.current = null;
       player.replace({ uri: recordingUri(r.file) });
       player.shouldCorrectPitch = true;
       player.setPlaybackRate(rate, 'high');
@@ -55,13 +63,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [player, rate, recId],
   );
 
-  // 読み込みが終わってから位置を合わせる
-  useEffect(() => {
-    if (status.isLoaded && pendingSeek.current != null) {
+  // 読み込みが終わってから位置を合わせる。差し替えでは isLoaded が false を通らないことがあるので、長さが変わったのも合図にする
+  const applyPending = useCallback(() => {
+    loading.current = false;
+    if (pendingSeek.current != null) {
       player.seekTo(pendingSeek.current);
       pendingSeek.current = null;
     }
-  }, [status.isLoaded, player]);
+  }, [player]);
+  useEffect(() => {
+    if (loading.current && status.isLoaded && status.duration > 0) applyPending();
+  }, [status.isLoaded, status.duration, applyPending]);
+  // 長さがたまたま同じで合図が来なかったときのため、少し待っても合わせる
+  useEffect(() => {
+    if (!recId) return;
+    const t = setTimeout(() => {
+      if (loading.current) applyPending();
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [recId, applyPending]);
 
   // 最後まで流れたら頭に戻して止める
   useEffect(() => {
@@ -73,7 +93,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<PlayerState>(() => {
     const seekTo = (t: number) => {
-      if (status.isLoaded) player.seekTo(Math.max(0, t));
+      if (status.isLoaded && !loading.current) player.seekTo(Math.max(0, t));
       else pendingSeek.current = Math.max(0, t);
     };
     return {
@@ -85,19 +105,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       rate,
       open: (r) => load(r),
       play: (r, at) => {
+        if (recording.current) return;
         const fresh = recId !== r.id;
         load(r);
         setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
         if (at != null) {
           if (fresh) pendingSeek.current = at;
-          else player.seekTo(at);
+          else seekTo(at);
         }
         player.play();
         setBarShown(true);
       },
       toggle: () => {
         if (status.playing) player.pause();
-        else {
+        else if (!recording.current) {
           player.play();
           setBarShown(true);
         }
@@ -113,7 +134,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setBarShown(false);
       },
       showBar: () => setBarShown(true),
-      pauseForRecording: () => player.pause(),
+      pauseForRecording: () => {
+        recording.current = true;
+        player.pause();
+      },
+      endRecording: () => {
+        recording.current = false;
+      },
     };
   }, [recId, barShown, status.playing, status.currentTime, status.duration, status.isLoaded, rate, load, player]);
 

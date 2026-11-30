@@ -173,6 +173,7 @@ export async function renameWordTopic(db: SQLiteDatabase, lessonId: string, key:
 export async function removeTopic(db: SQLiteDatabase, lessonId: string, key: string) {
   await db.withTransactionAsync(async () => {
     await db.runAsync('UPDATE lines SET topic_key = NULL WHERE lesson_id = ? AND topic_key = ?', lessonId, key);
+    await db.runAsync('UPDATE lesson_chapters SET topic_key = NULL WHERE lesson_id = ? AND topic_key = ?', lessonId, key);
     await db.runAsync('DELETE FROM lesson_topics WHERE lesson_id = ? AND key = ?', lessonId, key);
   });
 }
@@ -286,6 +287,20 @@ export async function deleteRecording(db: SQLiteDatabase, id: string): Promise<s
     await db.runAsync('DELETE FROM recordings WHERE id = ?', id);
   });
   return r.file;
+}
+
+/**
+ * 保存しなかった（破棄・保存失敗）レッスン録音のために付いた時間を片付ける。
+ * そのレッスンに保存済みのレッスン録音があれば、その時間なので触らない
+ */
+export async function clearUnsavedLessonTimes(db: SQLiteDatabase, lessonId: string) {
+  const has = await db.getFirstAsync<{ n: number }>("SELECT COUNT(*) AS n FROM recordings WHERE lesson_id = ? AND kind = 'lesson'", lessonId);
+  if (has && has.n > 0) return;
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM lines WHERE lesson_id = ? AND bookmark = 1', lessonId);
+    await db.runAsync('UPDATE lines SET at = NULL WHERE lesson_id = ?', lessonId);
+    await db.runAsync('DELETE FROM lesson_chapters WHERE lesson_id = ?', lessonId);
+  });
 }
 
 /** 曲ページから録った録音：直近のレッスン後の個人練にするか、曲だけの録音にするか */

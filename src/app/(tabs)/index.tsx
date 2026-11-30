@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FolderHeader } from '@/components/folder-header';
@@ -24,10 +24,17 @@ export default function HomeScreen() {
     else if (lesson) router.push({ pathname: '/recording', params: { lessonId: lesson.id, from: 'home' } });
   };
 
+  // 連打で同じ日のレッスンが2つできないように、作っている間は受け付けない
+  const creating = useRef(false);
   const newLesson = async () => {
-    if (!folder) return;
-    const id = await addLesson(folder.id);
-    router.push({ pathname: '/lesson/[id]', params: { id } });
+    if (!folder || creating.current) return;
+    creating.current = true;
+    try {
+      const id = await addLesson(folder.id);
+      router.push({ pathname: '/lesson/[id]', params: { id } });
+    } finally {
+      creating.current = false;
+    }
   };
 
   if (!lesson) {

@@ -33,7 +33,8 @@ export function TopicTags({ tags, onTap, onAdd }: { tags: Tag[]; onTap: (key: st
       let k = n;
       while (k > 1) {
         const last = boxes[tags[k - 1].key];
-        if (row(last) <= 1 && last.x + last.width + GAP + boxes.__more.width <= width) break;
+        // width は wrap の左右の余白（20 ずつ）を含むので、並びの幅に直して比べる
+        if (row(last) <= 1 && last.x + last.width + GAP + boxes.__more.width <= width - 40) break;
         k--;
       }
       visible = tags.slice(0, k);

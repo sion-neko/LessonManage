@@ -1,16 +1,20 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FolderForm } from '@/components/folder-form';
 import { C } from '@/constants/colors';
 import { useLoadedState } from '@/state/app-state';
+import { usePlayer } from '@/state/player';
+import { useRecorder } from '@/state/recorder';
 
 // フォルダの追加（id なし）と編集（id あり）。編集では、いちばん下から削除できる
 export default function FolderEditScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { data, addFolder, updateFolder, folderContents, deleteFolder } = useLoadedState();
   const folder = id ? data.folders.find((f) => f.id === id) : undefined;
+  const player = usePlayer();
+  const rec = useRecorder();
   const [confirm, setConfirm] = useState<{ lessons: number; songs: number; recordings: number } | null>(null);
 
   if (id && !folder) return null; // 削除した直後
@@ -25,6 +29,14 @@ export default function FolderEditScreen() {
         </Text>
         <Pressable
           onPress={async () => {
+            // 録音中に消すと、止めたときに保存先がなくなる
+            if (rec.target?.folderId === folder.id) {
+              Alert.alert('録音中は削除できません', 'このフォルダで録音しています。録音を止めてから削除してください。');
+              return;
+            }
+            // 流している録音が消えるなら、先に止める（再生バーも消えて止められなくなるため）
+            const playing = player.recId ? data.recordings.find((r) => r.id === player.recId) : undefined;
+            if (playing?.folderId === folder.id) player.close();
             await deleteFolder(folder.id);
             router.back();
           }}
