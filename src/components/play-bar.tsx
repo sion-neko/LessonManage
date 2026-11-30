@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { C } from '@/constants/colors';
@@ -29,23 +29,22 @@ export function PlayBar({ style }: { style?: object }) {
   const visible = usePlayBarVisible();
   const focused = useIsFocused();
   const ref = useRef<ComponentRef<typeof Animated.View>>(null);
-  const dy = useRef(new Animated.Value(0)).current;
-  const pan = useRef(
+  const [dy] = useState(() => new Animated.Value(0));
+  const close = p.close; // 変わらない関数（player.tsx）
+  const [pan] = useState(() =>
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
       onPanResponderMove: (_, g) => dy.setValue(Math.max(0, g.dy)),
       onPanResponderRelease: (_, g) => {
         if (g.dy > 36) {
           Animated.timing(dy, { toValue: 120, duration: 200, useNativeDriver: true }).start(() => {
-            pClose.current();
+            close();
             dy.setValue(0);
           });
         } else Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start();
       },
     }),
-  ).current;
-  const pClose = useRef(p.close);
-  pClose.current = p.close;
+  );
 
   const r = visible ? data.recordings.find((x) => x.id === p.recId) : undefined;
 

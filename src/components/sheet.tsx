@@ -24,6 +24,7 @@ export function Sheet({
   const [anim] = useState(() => new Animated.Value(0));
   // 閉じるときは動き終わるまで Modal を残す
   const [mounted, setMounted] = useState(visible);
+  if (visible && !mounted) setMounted(true);
   const closedRef = useRef(onClosed);
   useEffect(() => {
     closedRef.current = onClosed;
@@ -31,7 +32,6 @@ export function Sheet({
 
   useEffect(() => {
     if (visible) {
-      setMounted(true);
       Animated.timing(anim, { toValue: 1, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     } else {
       Animated.timing(anim, { toValue: 0, duration: 240, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(({ finished }) => {

@@ -316,12 +316,13 @@ function WaveBar({ i, elapsed, level, active }: { i: number; elapsed: number; le
 }
 
 function RecTime({ elapsed, running, style }: { elapsed: number; running: boolean; style: StyleProp<TextStyle> }) {
-  const [shown, setShown] = useState(elapsed);
-  const base = useRef({ sec: elapsed, at: Date.now() });
+  const [ticked, setShown] = useState(elapsed);
+  const base = useRef({ sec: elapsed, at: 0 });
   useEffect(() => {
     base.current = { sec: elapsed, at: Date.now() };
-    if (!running) setShown(elapsed);
   }, [elapsed, running]);
+  // 止まっているときは届いた時間をそのまま出す。録っている間だけ、コマごとに数え進める
+  const shown = running ? ticked : elapsed;
   useEffect(() => {
     if (!running) return;
     let id = 0;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { C } from '@/constants/colors';
@@ -7,7 +7,7 @@ import { C } from '@/constants/colors';
 export function Segment<K extends string>({ items, value, onChange }: { items: [K, string][]; value: K; onChange: (k: K) => void }) {
   const [width, setWidth] = useState(0);
   const index = Math.max(0, items.findIndex(([k]) => k === value));
-  const x = useRef(new Animated.Value(index)).current;
+  const [x] = useState(() => new Animated.Value(index));
   useEffect(() => {
     Animated.timing(x, { toValue: index, duration: 300, useNativeDriver: true }).start();
   }, [index, x]);

@@ -56,12 +56,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       loading.current = true;
       pendingSeek.current = null;
       player.replace({ uri: recordingUri(r.file) });
-      player.shouldCorrectPitch = true;
       player.setPlaybackRate(rate, 'high');
       setRecId(r.id);
     },
     [player, rate, recId],
   );
+
+  // 速さを変えても音の高さが変わらないように（録音を差し替えるたびに付け直す）
+  useEffect(() => {
+    // expo-audio はこのプロパティでしか設定できない（useAudioPlayer の options にない）ので、不変ルールを外す
+    // eslint-disable-next-line react-hooks/immutability
+    player.shouldCorrectPitch = true;
+  }, [player, recId]);
 
   // 読み込みが終わってから位置を合わせる。差し替えでは isLoaded が false を通らないことがあるので、長さが変わったのも合図にする
   const applyPending = useCallback(() => {
@@ -90,6 +96,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       player.seekTo(0);
     }
   }, [status.didJustFinish, player]);
+
+  // 再生バーの下スワイプが最初に受け取ったものを使い続けるので、変わらない関数にしておく
+  const close = useCallback(() => {
+    player.pause();
+    setBarShown(false);
+  }, [player]);
 
   const value = useMemo<PlayerState>(() => {
     const seekTo = (t: number) => {
@@ -129,10 +141,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setRateState(v);
         player.setPlaybackRate(v, 'high');
       },
-      close: () => {
-        player.pause();
-        setBarShown(false);
-      },
+      close,
       showBar: () => setBarShown(true),
       pauseForRecording: () => {
         recording.current = true;
@@ -142,7 +151,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         recording.current = false;
       },
     };
-  }, [recId, barShown, status.playing, status.currentTime, status.duration, status.isLoaded, rate, load, player]);
+  }, [recId, barShown, status.playing, status.currentTime, status.duration, status.isLoaded, rate, load, player, close]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { C } from '@/constants/colors';
@@ -12,10 +12,12 @@ import { GoButton } from './ui';
 // 学んだことの見出しをタップしたとき：名前を変える（曲以外のトピック）、トピックを外す（行は「トピックなし」に戻る）
 export function TopicSheet({ lesson, topic, onClose }: { lesson: Lesson; topic: Topic | null; onClose: () => void }) {
   const { data, act } = useLoadedState();
-  const [label, setLabel] = useState('');
-  useEffect(() => {
+  const [label, setLabel] = useState(topic?.kind === 'word' ? topic.label : '');
+  const [prevTopic, setPrevTopic] = useState(topic);
+  if (prevTopic !== topic) {
+    setPrevTopic(topic);
     if (topic?.kind === 'word') setLabel(topic.label);
-  }, [topic]);
+  }
   return (
     <Sheet visible={!!topic} onClose={onClose}>
       {topic && (

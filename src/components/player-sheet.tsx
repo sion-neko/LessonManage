@@ -58,8 +58,8 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
   const center = useCallback((): Rect => ({ x: 0, y: H, w: W, h: H }), [W, H]);
   const setFrom = useCallback(
     (r: Rect | null) => {
-      from.value = r ?? center();
-      fromBar.value = r ? 1 : 0;
+      from.set(r ?? center());
+      fromBar.set(r ? 1 : 0);
     },
     [from, fromBar, center],
   );
@@ -67,17 +67,17 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
   const expand = useCallback(
     (r?: Rect | null) => {
       setFrom(r ?? null);
-      drag.value = 0;
+      drag.set(0);
       setOpen(true);
       setExpanded(true);
-      progress.value = withTiming(1, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) });
+      progress.set(withTiming(1, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) }));
     },
     [setFrom, drag, progress],
   );
 
   const finishClose = useCallback(() => {
     setOpen(false);
-    drag.value = 0;
+    drag.set(0);
   }, [drag]);
 
   // 戻す先：いちばん新しく登録された（＝いま見えている画面の）再生バー
@@ -112,9 +112,9 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
       };
       if (velocity > 0) {
         // 指を離したあとも勢いのまま吸い込まれるように、バネで縮める（行き過ぎはしない）
-        progress.value = withSpring(0, { velocity: -velocity / H, damping: 28, stiffness: 240, overshootClamping: true }, done);
+        progress.set(withSpring(0, { velocity: -velocity / H, damping: 28, stiffness: 240, overshootClamping: true }, done));
       } else {
-        progress.value = withTiming(0, { duration: CLOSE_MS, easing: Easing.inOut(Easing.cubic) }, done);
+        progress.set(withTiming(0, { duration: CLOSE_MS, easing: Easing.inOut(Easing.cubic) }, done));
       }
     },
     [setFrom, progress, finishClose, measureBar, H],
@@ -151,13 +151,13 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
     },
     onUpdate: (e) => {
       'worklet';
-      drag.value = Math.max(0, e.translationY);
+      drag.set(Math.max(0, e.translationY));
     },
     onDeactivate: (e) => {
       'worklet';
       // 120px 引くか、さっと下に払ったら閉じる
       if (e.translationY > 120 || e.velocityY > 800) runOnJS(collapse)(Math.max(0, e.velocityY));
-      else drag.value = withSpring(0, { velocity: e.velocityY, damping: 22, stiffness: 260 });
+      else drag.set(withSpring(0, { velocity: e.velocityY, damping: 22, stiffness: 260 }));
     },
   });
 
