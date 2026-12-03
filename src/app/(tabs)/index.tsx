@@ -1,6 +1,6 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useRef, type ReactNode } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FolderHeader } from '@/components/folder-header';
 import { Icon } from '@/components/icon';
@@ -8,7 +8,7 @@ import { RecordDock } from '@/components/play-bar';
 import { Blank, GoButton } from '@/components/ui';
 import { C } from '@/constants/colors';
 import type { Line, Topic } from '@/data/types';
-import { fmtDate, todayYmd } from '@/lib/date';
+import { fmtDate } from '@/lib/date';
 import { lessonsOf, topicLabel, useLoadedState } from '@/state/app-state';
 import { useRecorder } from '@/state/recorder';
 
@@ -17,7 +17,6 @@ export default function HomeScreen() {
   const { data, folder, addLesson } = useLoadedState();
   const lesson = lessonsOf(data, folder?.id)[0];
   const rec = useRecorder();
-  const today = useToday();
   // 個人練：録る前の録音の画面を開き、そこで曲を選んで録り始める
   const recordPractice = () => {
     if (rec.target) Alert.alert('録音中です', 'ほかの録音を止めてから');
@@ -59,16 +58,6 @@ export default function HomeScreen() {
     <View style={styles.screen}>
       <FolderHeader />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        {/* レッスンの日に開いたとき、ほかのタブへ行かずに今日のレッスンを作れるように。今日のぶんを作ったら消える */}
-        {lesson.date !== today && (
-          <Pressable
-            onPress={newLesson}
-            style={({ pressed }) => [styles.today, pressed && { backgroundColor: C.hl }]}
-            accessibilityRole="button">
-            <Icon name="plus" size={16} color={C.accentDark} />
-            <Text style={styles.todayText}>今日のレッスン</Text>
-          </Pressable>
-        )}
         <View style={styles.hero}>
           <View style={styles.cap}>
             <Text style={styles.capText}>{fmtDate(lesson.date)}</Text>
@@ -112,17 +101,6 @@ export default function HomeScreen() {
   );
 }
 
-// 今日の日付。開いたまま日をまたいでも古いままにならないよう、アプリに戻ったときとホームを開いたときに見直す
-function useToday() {
-  const [today, setToday] = useState(todayYmd);
-  useFocusEffect(useCallback(() => setToday(todayYmd()), []));
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && setToday(todayYmd()));
-    return () => sub.remove();
-  }, []);
-  return today;
-}
-
 // 学んだことの白い枠。曲の枠は押すとその曲のページへ
 function GroupCard({ topic, children }: { topic: Topic | null; children: ReactNode }) {
   if (topic?.kind !== 'song') return <View style={styles.group}>{children}</View>;
@@ -152,18 +130,6 @@ const styles = StyleSheet.create({
   group: { backgroundColor: C.card, borderRadius: 14, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 8 },
   groupHead: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
   groupTitle: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: C.fg },
-  today: {
-    marginTop: 12,
-    marginHorizontal: 16,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: C.card,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  todayText: { fontSize: 16, fontWeight: '700', color: C.accentDark },
   lrRow: { flexDirection: 'row', paddingVertical: 5, gap: 9 },
   lrBar: { width: 3, borderRadius: 2, backgroundColor: C.bullet, marginVertical: 3 },
   lrText: { flex: 1, fontSize: 15, lineHeight: 22, color: C.fg },
