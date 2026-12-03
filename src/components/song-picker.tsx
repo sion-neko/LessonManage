@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { C } from '@/constants/colors';
 import * as repo from '@/db/repo';
 import { songsOf, useLoadedState } from '@/state/app-state';
 import { Icon } from './icon';
+import { useKeyboardLift } from './keyboard-lift';
 
 /** 曲の ID、null は曲なし */
 export type SongChoice = string | null;
@@ -28,6 +29,8 @@ export function SongPicker({
 }) {
   const { data, act } = useLoadedState();
   const [newSong, setNewSong] = useState<string | null>(null);
+  const lift = useKeyboardLift(visible);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const songs = songsOf(data, folderId);
   const lesson = lessonId ? data.lessons.find((l) => l.id === lessonId) : undefined;
   const lessonSongs = lesson ? lesson.topics.flatMap((t) => (t.kind === 'song' ? [t.songId] : [])) : [];
@@ -51,10 +54,12 @@ export function SongPicker({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.dim} onPress={onClose} />
-      <View style={styles.center} pointerEvents="box-none">
+      {/* 曲名を書いている間は、外を押しても閉じない（誤って閉じないように） */}
+      <Pressable style={styles.dim} onPress={newSong === null ? onClose : undefined} />
+      <Animated.View style={[styles.center, { paddingBottom: lift }]} pointerEvents="box-none">
         <View style={styles.list}>
-          <ScrollView keyboardShouldPersistTaps="handled">
+          {/* 曲名の欄は一覧のいちばん下に出るので、出したら下までずらして見えるように */}
+          <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" onContentSizeChange={() => newSong !== null && scroll.current?.scrollToEnd()}>
             {order.map((id) => (
               <Option key={id} on={choice === id} label={songTitle(data.songs, id)} song onPress={() => choose(id)} />
             ))}
@@ -83,7 +88,7 @@ export function SongPicker({
             )}
           </ScrollView>
         </View>
-      </View>
+      </Animated.View>
     </Modal>
   );
 }

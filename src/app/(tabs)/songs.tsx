@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SwipeDelete, useDeleter } from '@/components/delete-sheet';
@@ -22,13 +22,11 @@ export default function SongsScreen() {
   const del = useDeleter();
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
-  // 足した曲のページは、枠が消えきってから開く
-  const added = useRef<string | null>(null);
 
   const add = async () => {
     const t = title.trim();
     if (!t || !folder) return;
-    added.current = await act((db) => repo.addSong(db, folder.id, t));
+    await act((db) => repo.addSong(db, folder.id, t));
     setAdding(false);
   };
 
@@ -64,14 +62,8 @@ export default function SongsScreen() {
         }}
       />
 
-      <Dialog
-        visible={adding}
-        onClose={() => setAdding(false)}
-        onClosed={() => {
-          const id = added.current;
-          added.current = null;
-          if (id) router.push({ pathname: '/song/[id]', params: { id } });
-        }}>
+      {/* 足したら一覧のまま。曲名を書いている途中で外を押して閉じないように、閉じるのは「やめる」だけ */}
+      <Dialog visible={adding} onClose={() => setAdding(false)} closeOnBackdrop={false}>
         <View style={dialogStyles.body}>
           <Text style={dialogStyles.title}>曲を追加</Text>
           <TextInput

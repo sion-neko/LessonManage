@@ -1,20 +1,23 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { C } from '@/constants/colors';
+import { useKeyboardLift } from './keyboard-lift';
 
-// 画面の真ん中に出す小さな枠（iPhone の確認と同じ形）。外の暗いところを押すと閉じる。
+// 画面の真ん中に出す小さな枠（iPhone の確認と同じ形）。外の暗いところを押すと閉じる（closeOnBackdrop={false} で閉じない。入力のある枠は誤って閉じないようにこちら）。
 // 下から出るシートだと、確認のボタンが指から遠く、ページとの境目も分かりにくいため、削除の確認や短い入力はこちらにする。
 // onClosed は消えきってから呼ぶ（閉じてすぐ画面を移ったり、画面ごと消したりすると、iOS が枠を下へずらして片付けるため）
 export function Dialog({
   visible,
   onClose,
   onClosed,
+  closeOnBackdrop = true,
   children,
 }: {
   visible: boolean;
   onClose: () => void;
   onClosed?: () => void;
+  closeOnBackdrop?: boolean;
   children: ReactNode;
 }) {
   const closedRef = useRef(onClosed);
@@ -27,13 +30,14 @@ export function Dialog({
     if (was.current && !visible && Platform.OS !== 'ios') closedRef.current?.();
     was.current = visible;
   }, [visible]);
+  const lift = useKeyboardLift(visible);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={() => closedRef.current?.()}>
-      <KeyboardAvoidingView style={styles.wrap} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.dim} onPress={onClose} accessibilityLabel="閉じる" />
+      <Animated.View style={[styles.wrap, { paddingBottom: lift }]}>
+        {closeOnBackdrop ? <Pressable style={styles.dim} onPress={onClose} accessibilityLabel="閉じる" /> : <View style={styles.dim} />}
         <View style={styles.box}>{children}</View>
-      </KeyboardAvoidingView>
+      </Animated.View>
     </Modal>
   );
 }
