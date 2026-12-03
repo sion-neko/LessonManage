@@ -47,6 +47,9 @@ export default function RootLayout() {
                       <Stack.Screen
                         name="folder-edit"
                         options={{
+                          // シートの中だと上の題の帯が中身に重なって隠すので、帯は出さず、題は画面の中に書く
+                          headerShown: false,
+                          sheetGrabberVisible: true,
                           presentation: 'formSheet',
                           sheetAllowedDetents: [0.6, 1],
                         }}

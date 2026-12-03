@@ -1,4 +1,4 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
@@ -23,7 +23,7 @@ export default function FolderEditScreen() {
     // 確かめてから消す。レッスン・曲・録音もまとめて消えるので、件数を見せる
     return (
       <ScrollView style={styles.screen} contentContainerStyle={styles.body}>
-        <Stack.Screen options={{ title: `「${folder.name}」を削除` }} />
+        <Text style={styles.title}>「{folder.name}」を削除</Text>
         <Text style={styles.warn}>
           レッスン{confirm.lessons}件、曲{confirm.songs}曲、録音{confirm.recordings}件も消えます。元に戻せません。
         </Text>
@@ -53,7 +53,7 @@ export default function FolderEditScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: folder ? 'フォルダ名の編集' : 'フォルダを追加' }} />
+      <Text style={styles.title}>{folder ? 'フォルダ名の編集' : 'フォルダを追加'}</Text>
       <FolderForm
         initialName={folder?.name}
         submitLabel={folder ? '保存' : '追加'}
@@ -75,7 +75,8 @@ export default function FolderEditScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  body: { padding: 16, gap: 10 },
+  body: { padding: 16, paddingTop: 28, gap: 10 },
+  title: { marginBottom: 8, fontSize: 17, fontWeight: '700', color: C.fg, textAlign: 'center' },
   warn: { fontSize: 15, lineHeight: 24, color: C.muted, marginBottom: 6 },
   danger: { height: 54, borderRadius: 14, backgroundColor: C.rec, alignItems: 'center', justifyContent: 'center' },
   dangerText: { color: '#fff', fontSize: 17, fontWeight: '700' },
