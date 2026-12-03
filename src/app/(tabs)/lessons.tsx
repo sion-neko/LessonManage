@@ -25,7 +25,7 @@ export default function LessonsScreen() {
           <Blank title="レッスンはまだありません" body="右下の＋で、今日のレッスンを作れます。" />
         ) : (
           <>
-            <SectionLabel>{folder?.teacher}</SectionLabel>
+            <SectionLabel>レッスン</SectionLabel>
             <ListGroup>
               {lessons.map((l, i) => (
                 <SwipeDelete key={l.id} onDelete={() => del.lesson(l)}>

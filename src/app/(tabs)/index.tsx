@@ -58,13 +58,17 @@ export default function HomeScreen() {
     <View style={styles.screen}>
       <FolderHeader />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        <View style={styles.hero}>
+        {/* やることの枠は、どこを押してもそのレッスンのページへ（右上の「レッスンのページ ›」はその目印） */}
+        <Pressable
+          onPress={() => router.push({ pathname: '/lesson/[id]', params: { id: lesson.id } })}
+          style={({ pressed }) => [styles.hero, pressed && { backgroundColor: C.heroPressed }]}
+          accessibilityRole="button">
           <View style={styles.cap}>
             <Text style={styles.capText}>{fmtDate(lesson.date)}</Text>
-            <Pressable onPress={() => router.push({ pathname: '/lesson/[id]', params: { id: lesson.id } })} style={styles.capLink}>
+            <View style={styles.capLink}>
               <Text style={[styles.capText, { fontWeight: '600' }]}>レッスンのページ</Text>
               <Icon name="chevron" size={12} color={C.heroCap} />
-            </Pressable>
+            </View>
           </View>
           <Text style={styles.heroTitle}>やること</Text>
           {lesson.homework.length === 0 && <Text style={styles.hwEmpty}>レッスンのページで書くと、ここに出ます</Text>}
@@ -74,7 +78,7 @@ export default function HomeScreen() {
               <Text style={styles.hwText}>{h.text}</Text>
             </View>
           ))}
-        </View>
+        </Pressable>
         <View style={styles.groups}>
           {groups.map((g) => (
             <GroupCard key={g.topic?.key ?? 'none'} topic={g.topic}>

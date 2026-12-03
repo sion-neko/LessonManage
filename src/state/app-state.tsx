@@ -13,8 +13,8 @@ type AppState = {
   data: AppData | null;
   folder: Folder | undefined;
   setFolderId: (id: string) => void;
-  addFolder: (name: string, teacher: string) => Promise<void>;
-  updateFolder: (id: string, name: string, teacher: string) => Promise<void>;
+  addFolder: (name: string) => Promise<void>;
+  updateFolder: (id: string, name: string) => Promise<void>;
   folderContents: (id: string) => Promise<{ lessons: number; songs: number; recordings: number }>;
   deleteFolder: (id: string) => Promise<void>;
   /** 今日のレッスンを作り、その ID を返す */
@@ -55,13 +55,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       data,
       folder,
       setFolderId,
-      addFolder: async (name, teacher) => {
-        const id = await repo.addFolder(db, name, teacher);
+      addFolder: async (name) => {
+        const id = await repo.addFolder(db, name);
         setFolderId(id);
         await reload();
       },
-      updateFolder: async (id, name, teacher) => {
-        await repo.updateFolder(db, id, name, teacher);
+      updateFolder: async (id, name) => {
+        await repo.updateFolder(db, id, name);
         await reload();
       },
       folderContents: (id) => repo.folderContents(db, id),

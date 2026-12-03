@@ -6,22 +6,19 @@ import { GoButton } from './ui';
 
 const EXAMPLES = ['バイオリン', 'ボイトレ', 'ピアノ'];
 
-// フォルダの名前と先生・教室を入れる欄。初回の画面と、フォルダの追加・編集で使う
+// フォルダの名前を入れる欄。初回の画面と、フォルダの追加・編集で使う
 export function FolderForm({
   initialName = '',
-  initialTeacher = '',
   submitLabel,
   showExamples,
   onSubmit,
 }: {
   initialName?: string;
-  initialTeacher?: string;
   submitLabel: string;
   showExamples?: boolean;
-  onSubmit: (name: string, teacher: string) => void;
+  onSubmit: (name: string) => void;
 }) {
   const [name, setName] = useState(initialName);
-  const [teacher, setTeacher] = useState(initialTeacher);
   const [missing, setMissing] = useState(false);
   const submit = () => {
     const n = name.trim();
@@ -29,10 +26,12 @@ export function FolderForm({
       setMissing(true);
       return;
     }
-    onSubmit(n, teacher.trim());
+    onSubmit(n);
   };
   return (
     <View style={styles.form}>
+      {/* 例の文字だけだと入力欄に見えないので、見出しを付ける */}
+      <Text style={styles.label}>名前</Text>
       <TextInput
         value={name}
         onChangeText={(v) => {
@@ -43,8 +42,9 @@ export function FolderForm({
         placeholderTextColor={C.muted}
         style={[styles.input, missing && styles.inputMissing]}
         autoFocus={!initialName}
-        returnKeyType="next"
-        accessibilityLabel="習っているもの"
+        returnKeyType="done"
+        onSubmitEditing={submit}
+        accessibilityLabel="名前"
       />
       {showExamples && (
         <View style={styles.examples}>
@@ -55,16 +55,6 @@ export function FolderForm({
           ))}
         </View>
       )}
-      <TextInput
-        value={teacher}
-        onChangeText={setTeacher}
-        placeholder="先生・教室（なくてもいい）"
-        placeholderTextColor={C.muted}
-        style={styles.input}
-        returnKeyType="done"
-        onSubmitEditing={submit}
-        accessibilityLabel="先生・教室"
-      />
       <View style={{ marginTop: 6 }}>
         <GoButton label={submitLabel} onPress={submit} />
       </View>
@@ -74,6 +64,7 @@ export function FolderForm({
 
 const styles = StyleSheet.create({
   form: { gap: 10 },
+  label: { marginBottom: -4, marginLeft: 4, fontSize: 13, color: C.muted },
   input: { backgroundColor: C.card, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, fontSize: 17, color: C.fg },
   inputMissing: { borderWidth: 1, borderColor: C.rec },
   examples: { flexDirection: 'row', gap: 8, marginTop: -2, marginBottom: 4 },

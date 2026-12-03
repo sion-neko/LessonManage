@@ -9,7 +9,7 @@ import { Icon } from './icon';
 import { PopupMenu, type Anchor, type MenuItem } from './popup-menu';
 
 // 各タブの左上：今のフォルダの名前を見出しに。押すと真下に切り替えのメニュー。
-// 右上の•••：このフォルダを編集・設定
+// 右上の•••：このフォルダの名前の編集・削除
 export function FolderHeader() {
   const { data, folder, setFolderId } = useLoadedState();
   const insets = useSafeAreaInsets();
@@ -37,8 +37,7 @@ export function FolderHeader() {
     { key: 'add', label: 'フォルダを追加', icon: 'plus', accent: true, onPress: () => router.push('/folder-edit') },
   ];
   const moreItems: MenuItem[] = [
-    { key: 'edit', label: 'このフォルダを編集', icon: 'pen', onPress: () => folder && router.push({ pathname: '/folder-edit', params: { id: folder.id } }) },
-    { key: 'settings', label: '設定', icon: 'gear', onPress: () => router.push('/settings') },
+    { key: 'edit', label: 'フォルダ名の編集', icon: 'pen', onPress: () => folder && router.push({ pathname: '/folder-edit', params: { id: folder.id } }) },
   ];
 
   return (

@@ -6,7 +6,7 @@ import { FolderForm } from '@/components/folder-form';
 import { C } from '@/constants/colors';
 import { useAppState } from '@/state/app-state';
 
-// 最初の起動：習っているもの（フォルダ）と先生・教室を入れる
+// 最初の起動：習っているもの（フォルダ）の名前を入れる
 export default function WelcomeScreen() {
   const { addFolder } = useAppState();
   const insets = useSafeAreaInsets();
@@ -18,8 +18,8 @@ export default function WelcomeScreen() {
         <FolderForm
           submitLabel="スタート"
           showExamples
-          onSubmit={async (name, teacher) => {
-            await addFolder(name, teacher);
+          onSubmit={async (name) => {
+            await addFolder(name);
             router.replace('/');
           }}
         />

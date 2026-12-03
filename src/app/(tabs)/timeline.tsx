@@ -102,7 +102,7 @@ export default function TimelineScreen() {
       // 続けて同じトピックなら、名前の行は省く。曲で絞っているときはトピック名を出さない
       const key = `${it.lesson.id}:${it.line.topicKey ?? ''}`;
       const tp = it.lesson.topics.find((x) => x.key === it.line.topicKey);
-      const label = (folder?.teacher || '先生') + (!song && tp ? ` · ${topicLabel(data, tp)}` : '');
+      const label = '先生' + (!song && tp ? ` · ${topicLabel(data, tp)}` : '');
       const lr = it.line.at != null ? lessonRecOf(it.lesson.id) : undefined;
       rows.push(
         <View key={`n${it.line.id}`} style={styles.left}>

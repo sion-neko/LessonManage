@@ -11,6 +11,7 @@ export const C = {
   bullet: '#c7c7cc',
   hl: '#e5e5ea',
   heroBg: '#fff6d6',
+  heroPressed: '#f8ebbd',
   heroCap: '#8a6500',
   topic: '#33558b',
   chevron: '#c4c4c7',

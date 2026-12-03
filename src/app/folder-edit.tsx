@@ -53,14 +53,13 @@ export default function FolderEditScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: folder ? 'フォルダの編集' : 'フォルダを追加' }} />
+      <Stack.Screen options={{ title: folder ? 'フォルダ名の編集' : 'フォルダを追加' }} />
       <FolderForm
         initialName={folder?.name}
-        initialTeacher={folder?.teacher}
         submitLabel={folder ? '保存' : '追加'}
-        onSubmit={async (name, teacher) => {
-          if (folder) await updateFolder(folder.id, name, teacher);
-          else await addFolder(name, teacher);
+        onSubmit={async (name) => {
+          if (folder) await updateFolder(folder.id, name);
+          else await addFolder(name);
           router.back();
         }}
       />

@@ -53,14 +53,15 @@ export async function loadAll(db: SQLiteDatabase): Promise<AppData> {
   return { folders, songs, lessons, memos, recordings };
 }
 
-export async function addFolder(db: SQLiteDatabase, name: string, teacher: string): Promise<string> {
+// 先生の名前（folders.teacher）は v1.0 では使わない。列は v1.1 のために残してある（docs/requirements.md「v1.1 以降」）
+export async function addFolder(db: SQLiteDatabase, name: string): Promise<string> {
   const id = newId('f');
-  await db.runAsync('INSERT INTO folders (id, name, teacher, created_at) VALUES (?, ?, ?, ?)', id, name, teacher, Date.now());
+  await db.runAsync('INSERT INTO folders (id, name, created_at) VALUES (?, ?, ?)', id, name, Date.now());
   return id;
 }
 
-export async function updateFolder(db: SQLiteDatabase, id: string, name: string, teacher: string) {
-  await db.runAsync('UPDATE folders SET name = ?, teacher = ? WHERE id = ?', name, teacher, id);
+export async function updateFolder(db: SQLiteDatabase, id: string, name: string) {
+  await db.runAsync('UPDATE folders SET name = ? WHERE id = ?', name, id);
 }
 
 /** フォルダを消すと一緒に消えるものの件数（削除の前に見せる） */
