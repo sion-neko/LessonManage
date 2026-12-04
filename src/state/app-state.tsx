@@ -2,6 +2,7 @@ import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import * as repo from '@/db/repo';
+import { seedIfAsked } from '@/db/seed';
 import { deleteRecordingFiles } from '@/lib/audio-files';
 import type { AppData, Folder, Lesson, Song, Topic } from '@/data/types';
 import { todayYmd } from '@/lib/date';
@@ -35,6 +36,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
+      await seedIfAsked(db);
       setFolderIdState(await repo.getSetting(db, CURRENT_FOLDER));
       await reload();
     })();
