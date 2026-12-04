@@ -36,6 +36,8 @@ export default function HomeScreen() {
     }
   };
 
+  const openLesson = () => lesson && router.push({ pathname: '/lesson/[id]', params: { id: lesson.id } });
+
   if (!lesson) {
     return (
       <View style={styles.screen}>
@@ -59,18 +61,15 @@ export default function HomeScreen() {
     <View style={styles.screen}>
       <FolderHeader />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        {/* やることの枠は、どこを押してもそのレッスンのページへ（右上の「レッスンのページ ›」はその目印） */}
-        <Pressable
-          onPress={() => router.push({ pathname: '/lesson/[id]', params: { id: lesson.id } })}
-          style={({ pressed }) => [styles.hero, pressed && { backgroundColor: C.heroPressed }]}
-          accessibilityRole="button">
-          <View style={styles.cap}>
-            <Text style={styles.capText}>{fmtDate(lesson.date)}</Text>
-            <View style={styles.capLink}>
-              <Text style={[styles.capText, { fontWeight: '600' }]}>レッスンのページ</Text>
-              <Icon name="chevron" size={12} color={C.heroCap} />
-            </View>
+        {/* レッスンのページへのリンク：やることの枠の上に、日付の見出しとして。やることの枠は押せない（リンクと中身を分ける） */}
+        <Pressable onPress={openLesson} style={({ pressed }) => [styles.lessonLink, pressed && { opacity: 0.5 }]} accessibilityRole="button">
+          <Text style={styles.lessonDate}>{fmtDate(lesson.date)}のレッスン</Text>
+          <View style={styles.openRow}>
+            <Text style={styles.openText}>ページを開く</Text>
+            <Icon name="chevron" size={13} color={C.accent} />
           </View>
+        </Pressable>
+        <View style={styles.hero}>
           <Text style={styles.heroTitle}>やること</Text>
           {lesson.homework.length === 0 && <Text style={styles.hwEmpty}>レッスンのページで書くと、ここに出ます</Text>}
           {lesson.homework.map((h) => (
@@ -79,7 +78,7 @@ export default function HomeScreen() {
               <Text style={styles.hwText}>{h.text}</Text>
             </View>
           ))}
-        </Pressable>
+        </View>
         <Learned groups={groups} data={data} />
       </ScrollView>
       <RecordDock label="個人練を録音" onRecord={recordPractice} shrink bottom={12} />
@@ -130,11 +129,12 @@ const a = StyleSheet.create({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  hero: { marginTop: 12, marginHorizontal: 16, borderRadius: 18, backgroundColor: C.heroBg, padding: 18 },
-  cap: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  capText: { fontSize: 13, color: C.heroCap },
-  capLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  heroTitle: { marginTop: 4, marginBottom: 6, fontSize: 22, fontWeight: '800', color: C.fg },
+  hero: { marginTop: 8, marginHorizontal: 16, borderRadius: 18, backgroundColor: C.heroBg, padding: 18 },
+  lessonLink: { flexDirection: 'row', alignItems: 'center', marginTop: 10, marginHorizontal: 20, paddingVertical: 6 },
+  lessonDate: { flex: 1, fontSize: 15, fontWeight: '600', color: C.muted },
+  openRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  openText: { fontSize: 15, fontWeight: '600', color: C.accent },
+  heroTitle: { marginBottom: 6, fontSize: 22, fontWeight: '800', color: C.fg },
   hwRow: { flexDirection: 'row', paddingVertical: 5 },
   hwDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.accent, marginTop: 10, marginLeft: 2, marginRight: 8 },
   hwEmpty: { paddingVertical: 5, fontSize: 15, color: '#b8a36a' },
