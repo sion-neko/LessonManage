@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, type ReactNode } from 'react';
+import { useRef } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FolderHeader } from '@/components/folder-header';
@@ -7,7 +7,7 @@ import { Icon } from '@/components/icon';
 import { RecordDock } from '@/components/play-bar';
 import { Blank, GoButton } from '@/components/ui';
 import { C } from '@/constants/colors';
-import type { Line, Topic } from '@/data/types';
+import type { AppData, Line, Topic } from '@/data/types';
 import { fmtDate } from '@/lib/date';
 import { lessonsOf, topicLabel, useLoadedState } from '@/state/app-state';
 import { useRecorder } from '@/state/recorder';
@@ -50,8 +50,9 @@ export default function HomeScreen() {
   }
 
   // 学んだことをトピックごとに（トピックなしの行を先頭に）
-  const groups: { topic: Topic | null; lines: Line[] }[] = [null, ...lesson.topics]
-    .map((t) => ({ topic: t, lines: lesson.learned.filter((n) => n.topicKey === (t ? t.key : null)) }))
+  const groups: Group[] = [null, ...lesson.topics]
+    // 名前のないしおり（しおり 1…）は再生画面の中だけで使うので、ホームには出さない
+    .map((t) => ({ topic: t, lines: lesson.learned.filter((n) => !n.bookmark && n.topicKey === (t ? t.key : null)) }))
     .filter((g) => g.lines.length > 0);
 
   return (
@@ -79,45 +80,53 @@ export default function HomeScreen() {
             </View>
           ))}
         </Pressable>
-        <View style={styles.groups}>
-          {groups.map((g) => (
-            <GroupCard key={g.topic?.key ?? 'none'} topic={g.topic}>
-              {g.topic && (
-                <View style={styles.groupHead}>
-                  <Text style={styles.groupTitle} numberOfLines={1}>
-                    {topicLabel(data, g.topic)}
-                  </Text>
-                  {g.topic.kind === 'song' && <Icon name="chevron" size={13} color={C.chevron} />}
-                </View>
-              )}
-              {g.lines.map((n) => (
-                <View key={n.id} style={styles.lrRow}>
-                  <View style={styles.lrBar} />
-                  <Text style={styles.lrText}>{n.text}</Text>
-                </View>
-              ))}
-            </GroupCard>
-          ))}
-        </View>
+        <Learned groups={groups} data={data} />
       </ScrollView>
       <RecordDock label="個人練を録音" onRecord={recordPractice} shrink bottom={12} />
     </View>
   );
 }
 
-// 学んだことの白い枠。曲の枠は押すとその曲のページへ
-function GroupCard({ topic, children }: { topic: Topic | null; children: ReactNode }) {
-  if (topic?.kind !== 'song') return <View style={styles.group}>{children}</View>;
-  const songId = topic.songId;
+type Group = { topic: Topic | null; lines: Line[] };
+
+const goSong = (t: Topic | null) => (t?.kind === 'song' ? () => router.push({ pathname: '/song/[id]', params: { id: t.songId } }) : undefined);
+
+// 学んだこと：やることと同じく1つの枠にまとめ、題を付ける。トピックは枠の中の灰色の小見出し（曲は押すとその曲のページへ）、行は灰色の点
+// トピックごとに枠を分けると細切れで、何のまとまりか分からなかったため
+function Learned({ groups, data }: { groups: Group[]; data: AppData }) {
+  if (groups.length === 0) return null;
   return (
-    <Pressable
-      onPress={() => router.push({ pathname: '/song/[id]', params: { id: songId } })}
-      style={({ pressed }) => [styles.group, pressed && { backgroundColor: C.hl }]}
-      accessibilityRole="button">
-      {children}
-    </Pressable>
+    <View style={a.card}>
+      <Text style={a.title}>学んだこと</Text>
+      {groups.map((g, i) => (
+        <View key={g.topic?.key ?? 'none'} style={i > 0 && a.sep}>
+          {g.topic && (
+            <Pressable onPress={goSong(g.topic)} disabled={g.topic.kind !== 'song'} style={a.head}>
+              <Text style={a.headText} numberOfLines={1}>{topicLabel(data, g.topic)}</Text>
+              {g.topic.kind === 'song' && <Icon name="chevron" size={13} color={C.chevron} />}
+            </Pressable>
+          )}
+          {g.lines.map((n) => (
+            <View key={n.id} style={a.row}>
+              <View style={a.dot} />
+              <Text style={a.text}>{n.text}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
+const a = StyleSheet.create({
+  card: { marginTop: 12, marginHorizontal: 16, borderRadius: 18, backgroundColor: C.card, padding: 18, paddingBottom: 12 },
+  title: { marginBottom: 6, fontSize: 22, fontWeight: '800', color: C.fg },
+  sep: { marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
+  headText: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: C.muted },
+  row: { flexDirection: 'row', paddingVertical: 4 },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.bullet, marginTop: 10, marginLeft: 2, marginRight: 9 },
+  text: { flex: 1, fontSize: 16, lineHeight: 24, color: C.fg },
+});
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
@@ -130,12 +139,5 @@ const styles = StyleSheet.create({
   hwDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.accent, marginTop: 10, marginLeft: 2, marginRight: 8 },
   hwEmpty: { paddingVertical: 5, fontSize: 15, color: '#b8a36a' },
   hwText: { flex: 1, fontSize: 17, fontWeight: '600', lineHeight: 25, color: C.fg },
-  groups: { marginTop: 14, marginHorizontal: 16, gap: 10 },
-  group: { backgroundColor: C.card, borderRadius: 14, paddingTop: 12, paddingHorizontal: 14, paddingBottom: 8 },
-  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
-  groupTitle: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: C.fg },
-  lrRow: { flexDirection: 'row', paddingVertical: 5, gap: 9 },
-  lrBar: { width: 3, borderRadius: 2, backgroundColor: C.bullet, marginVertical: 3 },
-  lrText: { flex: 1, fontSize: 15, lineHeight: 22, color: C.fg },
   dock: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, backgroundColor: C.bg },
 });

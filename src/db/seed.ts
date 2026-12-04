@@ -222,7 +222,11 @@ async function seedFolder(db: SQLiteDatabase, f: FolderSeed) {
     }
     const timed = !!l.recMin;
     for (const [ti, text, sec] of l.learned) await line('learned', ti >= 0 ? keys[ti] : null, text, timed && sec != null ? sec : null);
-    for (const [i, sec] of (l.bookmarks ?? []).entries()) await line('learned', null, `しおり ${i + 1}`, sec, 1);
+    // しおりは、その時間の区間のトピックに入る（アプリと同じ）
+    for (const [i, sec] of (l.bookmarks ?? []).entries()) {
+      const before = l.learned.filter(([, , s]) => s != null && s <= sec).sort((x, y) => (y[2] ?? 0) - (x[2] ?? 0))[0];
+      await line('learned', before && before[0] >= 0 ? keys[before[0]] : null, `しおり ${i + 1}`, sec, 1);
+    }
     if (l.recMin) await addRec({ kind: 'lesson', lessonId, songId: null, date, sec: l.recMin * 60, note: '' });
 
     for (const text of l.memos ?? []) {
