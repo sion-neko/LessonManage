@@ -9,25 +9,25 @@ const GAP = 14;
 export type Tag = { key: string; label: string };
 
 // 日付の下のトピック。「#ユーモレスク」のようなハッシュタグで並べる。
-// 目次として見るだけで、ここからは足さない（トピックは学んだことのいちばん下の「＋ トピックを追加」から足す）。
-// ふだんは2行まで。収まらないときは2行目の終わりに「…もっと見る」、開くと全部、その下に「閉じる」
-export function TopicTags({ tags, onTap }: { tags: Tag[]; onTap: (key: string) => void }) {
+// ふだんは2行まで。収まらないときは2行目の終わりに「…もっと見る」、開くと全部と「＋ 追加」、その下に「閉じる」
+export function TopicTags({ tags, onTap, onAdd }: { tags: Tag[]; onTap: (key: string) => void; onAdd: () => void }) {
   const [open, setOpen] = useState(false);
   const [width, setWidth] = useState(0);
+  const addLabel = tags.length ? '＋ 追加' : '＋ トピック';
   // 並びが変わったら測り直す（Web は大きさが変わらないと位置の知らせが来ないため、測る並びごと作り直す）
-  const sig = `${width}|` + tags.map((t) => t.key + '\u0000' + t.label).join('\u0001');
+  const sig = `${width}|${addLabel}|` + tags.map((t) => t.key + '\u0000' + t.label).join('\u0001');
   const [measure, setMeasure] = useState<{ sig: string; boxes: Record<string, LayoutRectangle> }>({ sig: '', boxes: {} });
   const boxes = measure.sig === sig ? measure.boxes : {};
   const put = (k: string, l: LayoutRectangle) =>
     setMeasure((m) => (m.sig === sig ? { sig, boxes: { ...m.boxes, [k]: l } } : { sig, boxes: { [k]: l } }));
 
   // 全部を並べたとき、2行に収まるか。収まらなければ、2行目の終わりに「…もっと見る」が入るまで後ろを削る
-  const measured = width > 0 && tags.every((t) => boxes[t.key]) && boxes.__more;
+  const measured = width > 0 && tags.every((t) => boxes[t.key]) && boxes.__add && boxes.__more;
   let visible = tags;
   let fold = false;
   if (measured && !open) {
     const row = (b: LayoutRectangle) => Math.round(b.y / LINE);
-    if (tags.length && row(boxes[tags[tags.length - 1].key]) > 1) {
+    if (row(boxes.__add) > 1) {
       fold = true;
       const n = tags.filter((t) => row(boxes[t.key]) <= 1).length;
       let k = n;
@@ -50,6 +50,9 @@ export function TopicTags({ tags, onTap }: { tags: Tag[]; onTap: (key: string) =
             #{t.label}
           </Text>
         ))}
+        <Text style={styles.sub} onLayout={(e) => put('__add', e.nativeEvent.layout)}>
+          {addLabel}
+        </Text>
         <Text style={styles.sub} onLayout={(e) => put('__more', e.nativeEvent.layout)}>
           …もっと見る
         </Text>
@@ -60,9 +63,13 @@ export function TopicTags({ tags, onTap }: { tags: Tag[]; onTap: (key: string) =
             <Text style={styles.tag}>#{t.label}</Text>
           </Pressable>
         ))}
-        {fold && (
+        {fold ? (
           <Pressable onPress={() => setOpen(true)} hitSlop={4}>
             <Text style={styles.sub}>…もっと見る</Text>
+          </Pressable>
+        ) : (
+          <Pressable onPress={onAdd} hitSlop={4}>
+            <Text style={styles.sub}>{addLabel}</Text>
           </Pressable>
         )}
       </View>
