@@ -19,6 +19,8 @@ export function LineList({
   onDelete,
   atStyle = 'saved',
   onAtPress,
+  currentId,
+  onRowLayout,
 }: {
   items: EditableItem[];
   /** homework＝やること（太字・点なし）、bullet＝学んだこと・メモ（灰色の小さな丸） */
@@ -31,6 +33,10 @@ export function LineList({
   atStyle?: 'live' | 'saved';
   /** 行の時間を押したとき（その位置から流す） */
   onAtPress?: (at: number) => void;
+  /** 今の行（再生画面で、いま流れているところのしおり）。太字にして薄い金色を敷く */
+  currentId?: string | null;
+  /** 行の位置（この一覧の中での y）。再生画面で今の行まで動かすため */
+  onRowLayout?: (id: string, y: number) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -50,9 +56,14 @@ export function LineList({
             }}
           />
         ) : (
-          <Pressable key={it.id} onPress={() => setEditing(it.id)} style={styles.row} accessibilityHint="タップで直す">
+          <Pressable
+            key={it.id}
+            onPress={() => setEditing(it.id)}
+            onLayout={onRowLayout ? (e) => onRowLayout(it.id, e.nativeEvent.layout.y) : undefined}
+            style={[styles.row, currentId === it.id && styles.current]}
+            accessibilityHint="タップで直す">
             {!hw && <Dot />}
-            <Text style={[styles.text, hw && styles.hwText]}>{it.text}</Text>
+            <Text style={[styles.text, hw && styles.hwText, currentId === it.id && { fontWeight: '700' }]}>{it.text}</Text>
             {it.at != null &&
               (atStyle === 'saved' && onAtPress ? (
                 <Pressable onPress={() => onAtPress(it.at as number)} hitSlop={8} accessibilityLabel={`${fmtDur(it.at)}から再生`}>
@@ -156,6 +167,7 @@ function AddRow({ hw, onSubmit, onClose }: { hw: boolean; onSubmit: (v: string) 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 5, paddingHorizontal: 20 },
   inl: { backgroundColor: '#fff7d6' },
+  current: { backgroundColor: '#fdf6dd' },
   text: { flex: 1, fontSize: 16, lineHeight: 25, color: C.fg },
   hwText: { fontSize: 17, fontWeight: '700' },
   input: { padding: 0, margin: 0, minHeight: 25 },

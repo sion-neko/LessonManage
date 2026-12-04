@@ -1,9 +1,10 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDeleter } from '@/components/delete-sheet';
+import { ChapterBar } from '@/components/chapter-bar';
 import { HeaderMore } from '@/components/header-more';
 import { LsHeading, TopicHeading } from '@/components/lesson-parts';
 import { RecordDock } from '@/components/play-bar';
@@ -18,7 +19,7 @@ import { TopicSheet } from '@/components/topic-sheet';
 import { TopicTags } from '@/components/topic-tags';
 import { C } from '@/constants/colors';
 import * as repo from '@/db/repo';
-import type { Lesson, Recording, Topic } from '@/data/types';
+import type { Lesson, Topic } from '@/data/types';
 import { chapterSegments } from '@/lib/chapters';
 import { fmtDateLong, todayYmd } from '@/lib/date';
 import { topicLabel, useLoadedState } from '@/state/app-state';
@@ -194,9 +195,6 @@ export default function LessonScreen() {
   );
 }
 
-/** チャプターの帯の丸の大きさ */
-const KNOB = 14;
-
 const styles = StyleSheet.create({
   addTopic: { marginTop: 14, marginHorizontal: 20, paddingVertical: 8 },
   addTopicText: { fontSize: 15, fontWeight: '600', color: C.accent },
@@ -206,12 +204,6 @@ const styles = StyleSheet.create({
   player: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18, marginHorizontal: 20, padding: 12, borderRadius: 14, backgroundColor: '#f7f3e6' },
   ppl: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   pTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cTrack: { height: 22, justifyContent: 'center' },
-  cBar: { flexDirection: 'row', gap: 2, height: 6 },
-  cKnob: { position: 'absolute', top: (22 - KNOB) / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: C.accent, borderWidth: 2, borderColor: '#fff' },
-  cSeg: { borderRadius: 3, backgroundColor: '#e6dfc8', overflow: 'hidden' },
-  cFill: { height: '100%', backgroundColor: C.accent },
-  cLabel: { fontSize: 11, color: C.muted, paddingRight: 4 },
   openPlayer: { flexDirection: 'row', alignItems: 'center', gap: 1 },
   openPlayerText: { fontSize: 13, fontWeight: '600', color: C.accentDark },
   playerDur: { fontSize: 15, fontWeight: '600', color: C.fg, fontVariant: ['tabular-nums'] },
@@ -223,10 +215,17 @@ function LessonPlayer({ recId, lesson }: { recId: string; lesson: Lesson }) {
   const { data } = useLoadedState();
   const p = usePlayer();
   const sheet = usePlayerSheet();
+  // 帯の丸を動かしている間の位置（時間の表示を一緒に動かす）
+  const [scrub, setScrub] = useState<number | null>(null);
   const r = data.recordings.find((x) => x.id === recId);
   if (!r) return null;
   const on = p.recId === r.id;
   const dur = on && p.duration ? p.duration : r.duration;
+  const pos = scrub ?? (on ? p.position : 0);
+  const label = (k: string | null) => {
+    const t = lesson.topics.find((x) => x.key === k);
+    return t ? topicLabel(data, t) : 'トピックなし';
+  };
   return (
     <View style={styles.player}>
       <Pressable onPress={() => (on ? p.toggle() : p.play(r))} style={styles.ppl} accessibilityLabel={on && p.playing ? '一時停止' : '再生'}>
@@ -234,7 +233,7 @@ function LessonPlayer({ recId, lesson }: { recId: string; lesson: Lesson }) {
       </Pressable>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.pTop}>
-          <Text style={styles.playerDur}>{on && p.position > 0 ? `${fmtDur(p.position)} / ${fmtDur(dur)}` : fmtDur(dur)}</Text>
+          <Text style={styles.playerDur}>{pos > 0 ? `${fmtDur(pos)} / ${fmtDur(dur)}` : fmtDur(dur)}</Text>
           {/* 再生画面は、帯のどこを押しても開くのではなく、右上のこれから開く（帯の丸を動かすときに誤って開かないように） */}
           <Pressable
             onPress={() => {
@@ -248,59 +247,22 @@ function LessonPlayer({ recId, lesson }: { recId: string; lesson: Lesson }) {
             <Icon name="chevron" size={12} color={C.accentDark} />
           </Pressable>
         </View>
-        <ChapterBar lesson={lesson} rec={r} dur={dur} pos={on ? p.position : 0} />
+        <View style={{ marginTop: 4 }}>
+          <ChapterBar
+            segs={chapterSegments(lesson, dur)}
+            dur={dur}
+            pos={pos}
+            label={label}
+            onScrub={setScrub}
+            onSeek={(t) => {
+              // まだ読み込んでいない録音なら、流さずに読み込んでから位置を変える
+              if (!on) p.open(r);
+              p.seek(t);
+            }}
+          />
+        </View>
       </View>
     </View>
   );
 }
 
-// 録音をトピックごとの区間に分けた帯。流した分は金色。区間の下にトピック名（狭い区間は名前を省く）。
-// 丸をつまんで（または帯を押して）動かすと、その位置へ飛ぶ。まだ読み込んでいない録音なら、流さずに読み込んでから動かす
-function ChapterBar({ lesson, rec, dur, pos }: { lesson: Lesson; rec: Recording; dur: number; pos: number }) {
-  const { data } = useLoadedState();
-  const p = usePlayer();
-  const [w, setW] = useState(0);
-  const segs = chapterSegments(lesson, dur);
-  const name = (k: string | null) => {
-    const t = lesson.topics.find((x) => x.key === k);
-    return t ? topicLabel(data, t) : 'トピックなし';
-  };
-  const seekAt = (e: GestureResponderEvent) => {
-    if (w <= 0) return;
-    if (p.recId !== rec.id) p.open(rec);
-    p.seek((Math.max(0, Math.min(w, e.nativeEvent.locationX)) / w) * dur);
-  };
-  const pct = dur > 0 ? Math.min(1, pos / dur) : 0;
-  return (
-    <View style={{ marginTop: 4 }}>
-      <View
-        style={styles.cTrack}
-        onLayout={(e) => setW(e.nativeEvent.layout.width)}
-        onStartShouldSetResponder={() => true}
-        onMoveShouldSetResponder={() => true}
-        onResponderTerminationRequest={() => false}
-        onResponderGrant={seekAt}
-        onResponderMove={seekAt}
-        accessibilityLabel="再生する位置">
-        <View style={styles.cBar} pointerEvents="none">
-          {segs.map((g, i) => {
-            const played = Math.min(1, Math.max(0, (pos - g.from) / (g.to - g.from)));
-            return (
-              <View key={i} style={[styles.cSeg, { flex: (g.to - g.from) / dur }]}>
-                <View style={[styles.cFill, { width: `${played * 100}%` }]} />
-              </View>
-            );
-          })}
-        </View>
-        {w > 0 && <View pointerEvents="none" style={[styles.cKnob, { left: pct * w - KNOB / 2 }]} />}
-      </View>
-      <View style={{ flexDirection: 'row' }} pointerEvents="none">
-        {segs.map((g, i) => (
-          <Text key={i} style={[styles.cLabel, { flex: (g.to - g.from) / dur }]} numberOfLines={1}>
-            {(g.to - g.from) / dur > 0.12 ? name(g.topicKey) : ''}
-          </Text>
-        ))}
-      </View>
-    </View>
-  );
-}

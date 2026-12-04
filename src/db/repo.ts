@@ -262,6 +262,29 @@ export async function addRecMark(db: SQLiteDatabase, recordingId: string, text: 
   );
 }
 
+/** 個人練などのしおりを直す。名前のないしおりも、名前を書いたらふつうのしおりになる */
+export async function updateRecMark(db: SQLiteDatabase, id: string, text: string) {
+  await db.runAsync('UPDATE rec_marks SET text = ?, bookmark = 0 WHERE id = ?', text, id);
+}
+
+export async function deleteRecMark(db: SQLiteDatabase, id: string) {
+  await db.runAsync('DELETE FROM rec_marks WHERE id = ?', id);
+}
+
+/**
+ * 区間（from〜to 秒）のトピックを決める。区切りを入れ、その区間にあるしおり（時間の付いた行）も同じトピックへ移す
+ * （区間とその中のしおりのトピックが食い違うと、レッスンページと再生画面で見出しが変わってしまうため）
+ */
+export async function setChapterTopic(db: SQLiteDatabase, lessonId: string, from: number, to: number, topicKey: string | null) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'INSERT INTO lesson_chapters (lesson_id, at, topic_key) VALUES (?, ?, ?) ON CONFLICT(lesson_id, at) DO UPDATE SET topic_key = excluded.topic_key',
+      lessonId, from, topicKey,
+    );
+    await db.runAsync("UPDATE lines SET topic_key = ? WHERE lesson_id = ? AND kind = 'learned' AND at >= ? AND at < ?", topicKey, lessonId, from, to);
+  });
+}
+
 /** 「この時間からのトピック」を選び直す */
 export async function setChapterCut(db: SQLiteDatabase, lessonId: string, at: number, topicKey: string | null) {
   await db.runAsync(
