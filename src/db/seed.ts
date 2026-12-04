@@ -46,6 +46,7 @@ type LessonSeed = {
 type FolderSeed = {
   name: string;
   songs: Record<string, string>;
+  /** 曜日の色分けが見えるように、間隔は少しずつずらしてある */
   lessons: LessonSeed[];
   /** 曲ページのメモ：[曲のキー, 何日前, 文] */
   songMemos: [string, number, string][];
@@ -63,7 +64,7 @@ const VIOLIN: FolderSeed = {
   },
   lessons: [
     {
-      daysAgo: 3,
+      daysAgo: 2,
       topics: ['moz', 'kay', '音階'],
       homework: ['moz 1楽章 提示部を通して弾けるように', 'カイザー8番 ♩=80 でスタッカート', '3オクターブの音階 ト長調'],
       learned: [
@@ -84,7 +85,7 @@ const VIOLIN: FolderSeed = {
       ],
     },
     {
-      daysAgo: 10,
+      daysAgo: 8,
       topics: ['moz', 'gav'],
       homework: ['moz 1楽章 練習番号Bまで', 'ガヴォット 仕上げ（次で終わり）'],
       learned: [
@@ -98,7 +99,7 @@ const VIOLIN: FolderSeed = {
       practice: [[3, 12, 'gav', '通し 2回目がよかった', [[200, '跳ね']]]],
     },
     {
-      daysAgo: 17,
+      daysAgo: 12,
       topics: ['gav', 'sev', 'ボウイング'],
       homework: ['ガヴォット 中間部', 'セヴシック 1-1 を半分の速さで'],
       learned: [
@@ -109,7 +110,7 @@ const VIOLIN: FolderSeed = {
       recMin: 40,
     },
     {
-      daysAgo: 24,
+      daysAgo: 21,
       topics: ['gav', 'sev'],
       homework: ['ガヴォット 前半を暗譜'],
       learned: [
@@ -118,14 +119,14 @@ const VIOLIN: FolderSeed = {
       ],
     },
     {
-      daysAgo: 31,
+      daysAgo: 27,
       topics: ['kay'],
       homework: ['カイザー 7番 仕上げ'],
       learned: [[0, 'デタシェは弓の真ん中で', 600]],
       recMin: 35,
     },
     {
-      daysAgo: 38,
+      daysAgo: 33,
       topics: ['kay', '音階'],
       homework: ['音階 ニ長調 2オクターブ'],
       learned: [[1, '上がるときに音程が上ずる', undefined]],

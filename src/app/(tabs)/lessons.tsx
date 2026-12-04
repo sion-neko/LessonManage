@@ -6,26 +6,14 @@ import { FolderHeader } from '@/components/folder-header';
 import { Blank, PlusButton } from '@/components/ui';
 import { C } from '@/constants/colors';
 import type { AppData, Lesson } from '@/data/types';
+import { isHoliday } from '@/lib/holidays';
 import { lessonsOf, topicLabel, useLoadedState } from '@/state/app-state';
-import { fmtDur } from '@/state/recorder';
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 const parse = (ymd: string) => {
   const [y, m, d] = ymd.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
-
-/** 一覧の1行に出すもの：トピック、レッスン録音の長さ、そのあとの個人練の回数 */
-function summary(data: AppData, l: Lesson) {
-  const recs = data.recordings.filter((r) => r.lessonId === l.id);
-  const lessonRec = recs.find((r) => r.kind === 'lesson');
-  return {
-    topics: l.topics.map((t) => topicLabel(data, t)),
-    rec: lessonRec ? fmtDur(lessonRec.duration) : null,
-    practice: recs.filter((r) => r.kind === 'practice').length,
-    homework: l.homework.length,
-  };
-}
 
 export default function LessonsScreen() {
   const { data, folder, addLesson } = useLoadedState();
@@ -78,43 +66,54 @@ export default function LessonsScreen() {
   );
 }
 
-/** 録音の長さ・個人練の回数を、小さな灰色の文字で */
-function Meta({ s }: { s: ReturnType<typeof summary> }) {
-  const parts = [s.rec && `録音 ${s.rec}`, s.practice > 0 && `個人練 ${s.practice}回`].filter(Boolean) as string[];
-  if (parts.length === 0) return null;
-  return <Text style={styles.meta}>{parts.join('　·　')}</Text>;
-}
-
-// レッスン1回を1枚のカードに。左にカレンダーの札のような日にちと曜日、右にトピック（3つまで）と録音・個人練。
-// 日付と学んだことの1行目だけの一覧では、どのレッスンで何をしたか分からなかったため
+// レッスン1回を1枚のカードに。左にカレンダーの札のような日にちと曜日、右にトピックを1行に1つずつ（2つまで。3つ目からは「ほか○つ」）。
+// - 日付と学んだことの1行目だけの一覧では、どのレッスンで何をしたか分からなかったため、トピックを出す
+// - トピックを1行につなげると、曲名の中の空白と切れ目の区別がつかないので、1行に1つにする
+// - どのカードも2行分の高さにそろえる（トピックの数で高さが変わると、一覧ががたつくため）
+// - 録音の長さなどは出さない（一覧で探す手がかりは日付とトピック。録音はページを開けば分かる）
 function LessonCard({ data, lesson, onPress }: { data: AppData; lesson: Lesson; onPress: () => void }) {
-  const s = summary(data, lesson);
+  const topics = lesson.topics.map((t) => topicLabel(data, t));
+  const shown = topics.slice(0, 2);
+  const rest = topics.length - shown.length;
   const d = parse(lesson.date);
+  // 曜日の色：土曜は青、日曜・祝日は赤、平日は金色。祝日は「火・祝」のように書き添える
+  const holiday = isHoliday(d);
+  const weekColor = d.getDay() === 0 || holiday ? C.sunday : d.getDay() === 6 ? C.saturday : C.accent;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [card.card, pressed && { backgroundColor: C.hl }]}>
       <View style={card.cal}>
-        <Text style={card.week}>{WEEK[d.getDay()]}</Text>
+        <Text style={[card.week, { color: weekColor }]}>
+          {WEEK[d.getDay()]}
+          {holiday && '・祝'}
+        </Text>
         <Text style={card.day}>{d.getDate()}</Text>
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        {s.topics.length === 0 && <Text style={card.none}>トピックなし</Text>}
-        {s.topics.slice(0, 3).map((t, i) => (
-          <Text key={i} style={card.topic} numberOfLines={1}>
-            {t}
-          </Text>
+      <View style={card.body}>
+        {shown.length === 0 && <Text style={[card.topic, { color: C.muted }]}>トピックなし</Text>}
+        {shown.map((t, i) => (
+          <View key={i} style={card.row}>
+            <View style={card.dot} />
+            <Text style={card.topic} numberOfLines={1}>
+              {t}
+            </Text>
+            {i === shown.length - 1 && rest > 0 && <Text style={card.rest}>ほか{rest}つ</Text>}
+          </View>
         ))}
-        <Meta s={s} />
       </View>
     </Pressable>
   );
 }
 const card = StyleSheet.create({
-  card: { flexDirection: 'row', gap: 14, padding: 14, backgroundColor: C.card },
-  cal: { width: 48, alignItems: 'center', paddingTop: 2 },
-  week: { fontSize: 12, fontWeight: '700', color: C.accent },
-  day: { fontSize: 28, fontWeight: '700', color: C.fg, lineHeight: 32 },
-  topic: { fontSize: 15, fontWeight: '600', color: C.fg },
-  none: { fontSize: 15, color: C.muted },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: C.card },
+  cal: { width: 44, alignItems: 'center' },
+  week: { fontSize: 12, fontWeight: '700' },
+  day: { fontSize: 26, fontWeight: '700', color: C.fg, lineHeight: 30 },
+  body: { flex: 1, minWidth: 0, minHeight: 52, justifyContent: 'center', gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.bullet },
+  // 太くするとどの行も主張が強すぎるので、ふつうの太さに。日にちの札より一段控えめな黒
+  topic: { flexShrink: 1, fontSize: 16, lineHeight: 24, color: '#3a3a3c' },
+  rest: { fontSize: 13, color: C.muted },
 });
 
 const styles = StyleSheet.create({
@@ -122,5 +121,4 @@ const styles = StyleSheet.create({
   cards: { marginHorizontal: 16, gap: 10 },
   cardClip: { borderRadius: 16, overflow: 'hidden' },
   month: { fontSize: 13, color: C.muted, paddingTop: 22, paddingBottom: 7, paddingHorizontal: 32 },
-  meta: { marginTop: 3, fontSize: 13, color: C.muted },
 });

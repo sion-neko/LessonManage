@@ -8,6 +8,9 @@ export const C = {
   accent: '#d29b00',
   accentDark: '#a87a00',
   rec: '#ff3b30',
+  /** 曜日の色（レッスンの一覧の日にちの札） */
+  saturday: '#007aff',
+  sunday: '#ff3b30',
   bullet: '#c7c7cc',
   hl: '#e5e5ea',
   heroBg: '#fff6d6',
