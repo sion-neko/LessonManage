@@ -22,7 +22,7 @@ import * as repo from '@/db/repo';
 import type { Lesson, Topic } from '@/data/types';
 import { chapterSegments } from '@/lib/chapters';
 import { fmtDateLong, todayYmd } from '@/lib/date';
-import { topicLabel, useLoadedState } from '@/state/app-state';
+import { byTime, topicLabel, useLoadedState } from '@/state/app-state';
 import { usePlayer } from '@/state/player';
 import { fmtDur, useRecorder } from '@/state/recorder';
 
@@ -140,7 +140,7 @@ export default function LessonScreen() {
                   />
                 )}
                 <LineList
-                  items={lesson.learned.filter((n) => n.topicKey === (t ? t.key : null))}
+                  items={byTime(lesson.learned.filter((n) => n.topicKey === (t ? t.key : null)))}
                   variant="bullet"
                   onAdd={(text) =>
                     act((db) =>

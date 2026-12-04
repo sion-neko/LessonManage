@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import * as repo from '@/db/repo';
 import { seedIfAsked } from '@/db/seed';
 import { deleteRecordingFiles } from '@/lib/audio-files';
-import type { AppData, Folder, Lesson, Song, Topic } from '@/data/types';
+import type { AppData, Folder, Lesson, Line, Song, Topic } from '@/data/types';
 import { todayYmd } from '@/lib/date';
 
 const CURRENT_FOLDER = 'currentFolderId';
@@ -108,6 +108,15 @@ export function lessonsOf(data: AppData, folderId: string | undefined): Lesson[]
 
 export function songsOf(data: AppData, folderId: string | undefined): Song[] {
   return data.songs.filter((s) => s.folderId === folderId);
+}
+
+/**
+ * 学んだことの行の並び：録音の時間がある行は時間順、時間のない行（録音の外で書いたもの）はそのあとに書いた順。
+ * 書いた順のままだと、聞き返しながら足したしおりが時間とばらばらに並んで読みにくいため
+ */
+export function byTime(lines: Line[]): Line[] {
+  const timed = lines.filter((n) => n.at != null).sort((a, b) => (a.at as number) - (b.at as number));
+  return [...timed, ...lines.filter((n) => n.at == null)];
 }
 
 export function topicLabel(data: AppData, t: Topic): string {

@@ -9,7 +9,7 @@ import { Blank, GoButton } from '@/components/ui';
 import { C } from '@/constants/colors';
 import type { AppData, Line, Topic } from '@/data/types';
 import { fmtDate } from '@/lib/date';
-import { lessonsOf, topicLabel, useLoadedState } from '@/state/app-state';
+import { byTime, lessonsOf, topicLabel, useLoadedState } from '@/state/app-state';
 import { useRecorder } from '@/state/recorder';
 
 // ホーム：選んでいるフォルダの直近のレッスンを1画面で
@@ -54,7 +54,7 @@ export default function HomeScreen() {
   // 学んだことをトピックごとに（トピックなしの行を先頭に）
   const groups: Group[] = [null, ...lesson.topics]
     // 名前のないしおり（しおり 1…）は再生画面の中だけで使うので、ホームには出さない
-    .map((t) => ({ topic: t, lines: lesson.learned.filter((n) => !n.bookmark && n.topicKey === (t ? t.key : null)) }))
+    .map((t) => ({ topic: t, lines: byTime(lesson.learned.filter((n) => !n.bookmark && n.topicKey === (t ? t.key : null))) }))
     .filter((g) => g.lines.length > 0);
 
   return (
