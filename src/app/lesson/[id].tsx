@@ -102,7 +102,7 @@ export default function LessonScreen() {
       />
       <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <Text style={styles.date}>{fmtDateLong(lesson.date)}</Text>
-        <TopicTags tags={tags} onTap={goTopic} onAdd={() => setPicker(true)} />
+        <TopicTags tags={tags} onTap={goTopic} />
         <View style={styles.segWrap}>
           <Segment
             items={[
@@ -154,6 +154,10 @@ export default function LessonScreen() {
                 />
               </View>
             ))}
+            {/* トピックを足す入口はここだけ。学んだことのいちばん下に、次の見出しを足す場所として（iPhone のリマインダーと同じ） */}
+            <Pressable onPress={() => setPicker(true)} style={({ pressed }) => [styles.addTopic, pressed && { opacity: 0.5 }]} accessibilityRole="button">
+              <Text style={styles.addTopicText}>＋ トピックを追加</Text>
+            </Pressable>
           </>
         ) : (
           <>
@@ -191,6 +195,8 @@ export default function LessonScreen() {
 }
 
 const styles = StyleSheet.create({
+  addTopic: { marginTop: 14, marginHorizontal: 20, paddingVertical: 8 },
+  addTopicText: { fontSize: 15, fontWeight: '600', color: C.accent },
   screen: { flex: 1, backgroundColor: C.card },
   date: { paddingHorizontal: 20, fontSize: 28, fontWeight: '700', lineHeight: 35, color: C.fg },
   segWrap: { paddingTop: 14, paddingHorizontal: 20 },
