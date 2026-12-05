@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, type PanGesture } from 'react-native-gesture-handler';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-import { ChapterBar } from './chapter-bar';
-import { Icon, type IconName } from './icon';
+import { Icon } from './icon';
 import { Sheet } from './sheet';
 import { LineList } from './line-list';
 import { PopupMenu, type Anchor } from './popup-menu';
@@ -136,7 +136,7 @@ function PlayerBody({
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: PLAYER_BG }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {/* 上（つまみとカード）のどこを下に引いても閉じる */}
       <GestureDetector gesture={gesture}>
-        <View style={[styles.upper, { paddingTop: insets.top }]}>
+        <View style={{ flex: 1, paddingTop: insets.top }}>
           <View style={styles.grip} />
           <MarkCard
             items={[
@@ -155,63 +155,65 @@ function PlayerBody({
       </GestureDetector>
 
       <View style={styles.player}>
-        <View style={styles.titleRow}>
-          <Text style={styles.title} numberOfLines={1}>
-            {recTitle(data, rec)}
-          </Text>
-          {/* 再生の速さ：いつも出しておき、押すと一覧から選ぶ（画面の下の方なので上に開く） */}
-          <Pressable
-            ref={rateRef}
-            onPress={() => rateRef.current?.measureInWindow((x, y) => setRateMenu({ bottom: winH - y + 6, right: 18 }))}
-            style={({ pressed }) => [styles.pillBtn, pressed && { opacity: 0.6 }]}
-            hitSlop={6}
-            accessibilityLabel={`再生の速さ ${p.rate}倍`}>
-            <Text style={[styles.rateText, p.rate !== 1 && { color: C.accentDark }]}>{p.rate}×</Text>
-          </Pressable>
-          <Pressable onPress={() => setConfirmDelete(true)} style={({ pressed }) => [styles.circleBtn, pressed && { opacity: 0.6 }]} hitSlop={6} accessibilityLabel="録音を削除">
-            <Icon name="trash" size={14} color={C.fg} />
-          </Pressable>
-        </View>
+        <View>
+          <View style={styles.titleRow}>
+            <Text style={styles.title} numberOfLines={1}>
+              {recTitle(data, rec)}
+            </Text>
+            {/* 再生の速さ：いつも出しておき、押すと一覧から選ぶ（画面の下の方なので上に開く） */}
+            <Pressable
+              ref={rateRef}
+              onPress={() => rateRef.current?.measureInWindow((x, y) => setRateMenu({ bottom: winH - y + 6, right: 18 }))}
+              style={({ pressed }) => [styles.pillBtn, pressed && { opacity: 0.6 }]}
+              hitSlop={6}
+              accessibilityLabel={`再生の速さ ${p.rate}倍`}>
+              <Text style={[styles.rateText, p.rate !== 1 && { color: C.accentDark }]}>{p.rate}×</Text>
+            </Pressable>
+            <Pressable onPress={() => setConfirmDelete(true)} style={({ pressed }) => [styles.circleBtn, pressed && { opacity: 0.6 }]} hitSlop={6} accessibilityLabel="録音を削除">
+              <Icon name="trash" size={14} color={C.fg} />
+            </Pressable>
+          </View>
 
-        {lesson && (
-          <TopicChoices
-            keys={[null, ...lesson.topics.map((t) => t.key as string)]}
-            current={seg.topicKey}
-            segKey={`${segIndex}:${seg.from}`}
-            label={label}
-            onPick={setTopic}
-            canRemove={segIndex > 0}
-            onRemove={removeCut}
-          />
-        )}
+          {lesson && (
+            <TopicChoices
+              keys={[null, ...lesson.topics.map((t) => t.key as string)]}
+              current={seg.topicKey}
+              segKey={`${segIndex}:${seg.from}`}
+              label={label}
+              onPick={setTopic}
+              canRemove={segIndex > 0}
+              onRemove={removeCut}
+            />
+          )}
 
-        <View style={{ marginTop: 6 }}>
-          <ChapterBar segs={segs} dur={dur} pos={pos} marks={marks.map((m) => m.at)} onScrub={setScrub} onSeek={(t) => p.seek(t)} />
-        </View>
-        <View style={styles.ends}>
-          <Text style={styles.endText}>{fmtDur(pos)}</Text>
-          <Text style={styles.endText}>−{fmtDur(Math.max(0, dur - pos))}</Text>
+          <View style={{ marginTop: 6 }}>
+            <SegBar segs={segs} dur={dur} pos={pos} cur={segIndex} onScrub={setScrub} onSeek={(t) => p.seek(t)} />
+          </View>
+          <View style={styles.ends}>
+            <Text style={styles.endText}>{fmtDur(pos)}</Text>
+            <Text style={styles.endText}>−{fmtDur(Math.max(0, dur - pos))}</Text>
+          </View>
         </View>
 
         <View style={styles.ctl}>
           {lesson && (
             <Pressable onPress={prevChapter} hitSlop={8} accessibilityLabel="前の区切りへ">
-              <Icon name="prevChapter" size={18} color={C.fg} />
+              <SkipEnd dir="prev" color={C.fg} />
             </Pressable>
           )}
           <Pressable onPress={() => p.skip(-15)} hitSlop={8} accessibilityLabel="15秒戻る">
-            <Icon name="back15" size={28} color={C.fg} />
+            <Text style={styles.skip}>↺15</Text>
           </Pressable>
           {/* いちばん目立つのは再生ボタン。丸で囲まず、大きな ▶ だけ（Podcast と同じ） */}
           <Pressable onPress={() => (p.playing ? p.toggle() : p.play(rec))} style={styles.pp} hitSlop={6} accessibilityLabel={p.playing ? '一時停止' : '再生'}>
-            <Icon name={p.playing ? 'pause' : 'play'} size={44} color={C.fg} />
+            <PlayIcon playing={p.playing} />
           </Pressable>
           <Pressable onPress={() => p.skip(15)} hitSlop={8} accessibilityLabel="15秒進む">
-            <Icon name="fwd15" size={28} color={C.fg} />
+            <Text style={styles.skip}>15↻</Text>
           </Pressable>
           {lesson && (
             <Pressable onPress={nextChapter} hitSlop={8} disabled={segIndex + 1 >= segs.length} accessibilityLabel="次の区切りへ">
-              <Icon name="nextChapter" size={18} color={segIndex + 1 >= segs.length ? '#c7c1b4' : C.fg} />
+              <SkipEnd dir="next" color={segIndex + 1 >= segs.length ? '#c7c1b4' : C.fg} />
             </Pressable>
           )}
         </View>
@@ -242,9 +244,9 @@ function PlayerBody({
           </View>
         ) : (
           <View style={styles.tools}>
-            <Tool icon="bookmark" text="しおり" onPress={() => setTyping({ at: Math.floor(pos) })} />
-            {lesson && <Tool icon="cut" text="区切る" onPress={cut} />}
-            <Tool icon="list" text="一覧" onPress={() => setListOpen(true)} />
+            <Tool icon={<BookmarkIcon />} text="しおり" onPress={() => setTyping({ at: Math.floor(pos) })} />
+            {lesson && <Tool icon={<Icon name="cut" size={20} color={C.accentDark} />} text="区切る" onPress={cut} />}
+            <Tool icon={<ListIcon />} text="一覧" onPress={() => setListOpen(true)} />
           </View>
         )}
       </View>
@@ -327,10 +329,101 @@ function PlayerBody({
   );
 }
 
-function Tool({ icon, text, onPress }: { icon: IconName; text: string; onPress: () => void }) {
+// 再生・一時停止。角を丸めた ▶ と ‖ を大きく（画面でいちばん目立つもの）
+function PlayIcon({ playing }: { playing: boolean }) {
+  return (
+    <Svg width={58} height={58} viewBox="0 0 24 24">
+      {playing ? (
+        <>
+          <Rect x={6} y={5} width={4.2} height={14} rx={1.6} fill={C.fg} />
+          <Rect x={13.8} y={5} width={4.2} height={14} rx={1.6} fill={C.fg} />
+        </>
+      ) : (
+        <Path
+          d="M8 6.2v11.6a1.2 1.2 0 0 0 1.8 1.03l9.4-5.8a1.2 1.2 0 0 0 0-2.06l-9.4-5.8A1.2 1.2 0 0 0 8 6.2z"
+          fill={C.fg}
+          stroke={C.fg}
+          strokeWidth={2.4}
+          strokeLinejoin="round"
+        />
+      )}
+    </Svg>
+  );
+}
+
+const BookmarkIcon = () => (
+  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+    <Path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" stroke={C.accentDark} strokeWidth={1.9} strokeLinejoin="round" />
+  </Svg>
+);
+const ListIcon = () => (
+  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+    <Path d="M9 6h11M9 12h11M9 18h11" stroke={C.accentDark} strokeWidth={1.9} strokeLinecap="round" />
+    <Circle cx={4.5} cy={6} r={1.3} fill={C.accentDark} />
+    <Circle cx={4.5} cy={12} r={1.3} fill={C.accentDark} />
+    <Circle cx={4.5} cy={18} r={1.3} fill={C.accentDark} />
+  </Svg>
+);
+// 前・次の区切りへ（小さく。目立つのは再生ボタン）
+function SkipEnd({ dir, color }: { dir: 'prev' | 'next'; color: string }) {
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24" style={dir === 'next' && { transform: [{ scaleX: -1 }] }}>
+      <Rect x={3} y={4} width={3.4} height={16} rx={1.4} fill={color} />
+      <Path d="M20 5.6v12.8a1 1 0 0 1-1.55.83L9.2 13a1.2 1.2 0 0 1 0-2l9.25-6.23A1 1 0 0 1 20 5.6z" fill={color} stroke={color} strokeWidth={1.6} strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+// 帯：チャプターごとの区間。流したところは濃く、今の区間は金の枠で囲む。押した位置・指でなぞった位置へ飛ぶ（離したときに飛ぶ）
+function SegBar({
+  segs,
+  dur,
+  pos,
+  cur,
+  onScrub,
+  onSeek,
+}: {
+  segs: { from: number; to: number }[];
+  dur: number;
+  pos: number;
+  cur: number;
+  onScrub: (t: number | null) => void;
+  onSeek: (t: number) => void;
+}) {
+  const w = useRef(0);
+  const at = (x: number) => Math.max(0, Math.min(dur, (x / (w.current || 1)) * dur));
+  return (
+    <View
+      style={styles.barHit}
+      onLayout={(e) => (w.current = e.nativeEvent.layout.width)}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderGrant={(e) => onScrub(at(e.nativeEvent.locationX))}
+      onResponderMove={(e) => onScrub(at(e.nativeEvent.locationX))}
+      onResponderRelease={(e) => {
+        onSeek(at(e.nativeEvent.locationX));
+        onScrub(null);
+      }}
+      onResponderTerminate={() => onScrub(null)}
+      accessibilityRole="adjustable"
+      accessibilityLabel="再生位置">
+      <View style={styles.track} pointerEvents="none">
+        {segs.map((g, i) => (
+          <View key={i} style={[styles.segBox, { flex: Math.max(g.to - g.from, 1) }, i === cur && styles.segSel]}>
+            <View style={styles.seg}>
+              <View style={[styles.segFill, { width: `${Math.min(100, Math.max(0, ((pos - g.from) / Math.max(g.to - g.from, 1)) * 100))}%` }]} />
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function Tool({ icon, text, onPress }: { icon: ReactNode; text: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.tool, pressed && { opacity: 0.5 }]} hitSlop={6} accessibilityRole="button" accessibilityLabel={text}>
-      <Icon name={icon} size={20} color={C.accentDark} />
+      <View style={styles.toolIcon}>{icon}</View>
       <Text style={styles.toolText}>{text}</Text>
     </Pressable>
   );
@@ -375,13 +468,25 @@ function MarkCard({
   // 自分で動かしたあと 4 秒は追いかけない（読んでいるところが勝手に動かないように）
   const touchedAt = useRef(0);
   const first = useRef(true);
+  // 今の行の真ん中をカードの真ん中へ。行の高さは今の行になると変わる（大きな太字）ので、
+  // 行の大きさが決まり直すたびにもう一度合わせる（先に合わせると、ずれたまま止まって下に寄る）
+  const want = useRef({ key: nowKey, box: boxH });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const center = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const { key, box } = want.current;
+      const r = key ? rowY.current[key] : undefined;
+      if (!r || !box || Date.now() - touchedAt.current < 4000) return;
+      scrollRef.current?.scrollTo({ y: Math.max(0, r.y + r.h / 2 - box / 2), animated: !first.current });
+      first.current = false;
+    }, 30);
+  };
   useEffect(() => {
-    if (!nowKey || !boxH || Date.now() - touchedAt.current < 4000) return;
-    const r = rowY.current[nowKey];
-    if (!r) return;
-    scrollRef.current?.scrollTo({ y: Math.max(0, r.y + r.h / 2 - boxH / 2), animated: !first.current });
-    first.current = false;
-  }, [nowKey, boxH, sorted.length]);
+    want.current = { key: nowKey, box: boxH };
+    center();
+  });
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
 
   return (
     <View style={styles.card}>
@@ -401,8 +506,12 @@ function MarkCard({
           onScrollBeginDrag={() => (touchedAt.current = Date.now())}>
           {sorted.length === 0 && <Text style={styles.cardEmpty}>しおりはまだありません</Text>}
           {sorted.map((it, k) => {
-            const onLayout = (e: { nativeEvent: { layout: { y: number; height: number } } }) =>
-              (rowY.current[it.key] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height });
+            const onLayout = (e: { nativeEvent: { layout: { y: number; height: number } } }) => {
+              const { y, height } = e.nativeEvent.layout;
+              const old = rowY.current[it.key];
+              rowY.current[it.key] = { y, h: height };
+              if (!old || old.y !== y || old.h !== height) center();
+            };
             if (it.kind === 'chap') {
               const st = it.i === segIndex ? 'cur' : it.i < segIndex ? 'gone' : 'next';
               const none = it.topicKey == null;
@@ -435,15 +544,19 @@ function MarkCard({
   );
 }
 
-// 白へ少しずつ溶ける帯（グラデーションの代わりに、薄い白を何段か重ねる）
+// 上下の端を白へ溶かす（試作のマスクと同じく、カードの高さの 1/4 ずつ）
 function Fade({ edge }: { edge: 'top' | 'bottom' }) {
-  const steps = [0.92, 0.75, 0.55, 0.35, 0.18, 0.06];
+  const id = `fade-${edge}`;
   return (
-    <View pointerEvents="none" style={[styles.fade, edge === 'top' ? { top: 0 } : { bottom: 0, flexDirection: 'column-reverse' }]}>
-      {steps.map((o, i) => (
-        <View key={i} style={{ height: 7, backgroundColor: `rgba(255,255,255,${o})` }} />
-      ))}
-    </View>
+    <Svg pointerEvents="none" style={[styles.fade, edge === 'top' ? { top: 0 } : { bottom: 0 }]} width="100%" height="25%" preserveAspectRatio="none">
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#fff" stopOpacity={edge === 'top' ? 1 : 0} />
+          <Stop offset="1" stopColor="#fff" stopOpacity={edge === 'top' ? 0 : 1} />
+        </LinearGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+    </Svg>
   );
 }
 
@@ -517,12 +630,11 @@ function TopicChoices({
 }
 
 const styles = StyleSheet.create({
-  upper: { flex: 1 },
   grip: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: '#cfc9bc', marginTop: 6 },
 
   card: {
     flex: 1,
-    marginTop: 30,
+    marginTop: 46,
     marginHorizontal: 16,
     marginBottom: 12,
     backgroundColor: '#fff',
@@ -534,26 +646,33 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 3,
   },
-  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 4 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
   tag: { flexShrink: 1, backgroundColor: '#f5e7bf', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 5 },
   tagNone: { backgroundColor: '#ecebe8' },
   tagText: { fontSize: 14, fontWeight: '700', color: '#7a5a00' },
   tagTextNone: { color: '#636366' },
   range: { fontSize: 11, color: C.muted, fontVariant: ['tabular-nums'] },
   cardEmpty: { fontSize: 15, color: C.muted },
-  fade: { position: 'absolute', left: 0, right: 0 },
-  chap: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
-  chapLine: { flex: 1, height: StyleSheet.hairlineWidth * 2, backgroundColor: '#e6dfcf' },
-  chapName: { fontSize: 12, fontWeight: '700', maxWidth: '60%' },
+  fade: { position: 'absolute', left: 0, right: 0, height: '25%' },
+  chap: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
+  chapLine: { flex: 1, height: 1, backgroundColor: '#e6dfcf' },
+  chapName: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, maxWidth: '60%' },
   chapAt: { fontSize: 10, color: C.muted, fontVariant: ['tabular-nums'] },
   rowAt: { fontSize: 11, color: C.muted, fontVariant: ['tabular-nums'] },
-  rowNow: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: C.fg },
+  rowNow: { fontSize: 20, lineHeight: 29, fontWeight: '700', color: C.fg },
   rowGone: { fontSize: 14, lineHeight: 20, color: '#c7c1b4' },
   rowNext: { fontSize: 15, lineHeight: 22, color: C.muted },
+  barHit: { paddingVertical: 8, marginTop: 2 },
+  track: { flexDirection: 'row', gap: 3, alignItems: 'center' },
+  segBox: { borderRadius: 6, borderWidth: 2, borderColor: 'transparent', padding: 1 },
+  segSel: { borderColor: C.accent },
+  seg: { height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.12)', overflow: 'hidden' },
+  segFill: { height: '100%', backgroundColor: '#3a3a3c' },
+  skip: { fontSize: 15, fontWeight: '600', color: C.fg },
 
-  player: { paddingHorizontal: 18 },
+  player: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 6 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { flex: 1, fontSize: 12, color: C.muted },
+  title: { flex: 1, fontSize: 11, color: C.muted },
   pillBtn: { height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.07)', justifyContent: 'center' },
   rateText: { fontSize: 13, fontWeight: '700', color: C.fg, fontVariant: ['tabular-nums'] },
   circleBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.07)', alignItems: 'center', justifyContent: 'center' },
@@ -566,14 +685,16 @@ const styles = StyleSheet.create({
   removeBtn: { height: 26, paddingHorizontal: 9, borderRadius: 13, backgroundColor: '#fff', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: BTN_EDGE },
   removePressed: { borderBottomWidth: 0, marginTop: 2 },
   removeText: { fontSize: 12, color: '#d70015' },
-  ends: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
+  ends: { flexDirection: 'row', justifyContent: 'space-between' },
   endText: { color: C.muted, fontSize: 11, fontVariant: ['tabular-nums'] },
   ctl: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 30, marginTop: 2 },
-  pp: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
+  pp: { width: 62, height: 62, alignItems: 'center', justifyContent: 'center' },
 
   bottom: { paddingTop: 6, paddingHorizontal: 12 },
-  tools: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 30 },
-  tool: { alignItems: 'center', gap: 2, minWidth: 56 },
+  // 横に広い画面でも、3つは真ん中に寄せて並べる（間が開きすぎないように）
+  tools: { flexDirection: 'row', justifyContent: 'space-around', paddingHorizontal: 30, alignSelf: 'center', width: '100%', maxWidth: 340 },
+  tool: { alignItems: 'center', gap: 1, minWidth: 56 },
+  toolIcon: { height: 24, alignItems: 'center', justifyContent: 'center' },
   toolText: { fontSize: 10, fontWeight: '600', color: C.accentDark },
   typeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   typeAt: { fontSize: 13, fontWeight: '700', color: C.accentDark, fontVariant: ['tabular-nums'], paddingLeft: 4 },
