@@ -272,7 +272,8 @@ export async function deleteRecMark(db: SQLiteDatabase, id: string) {
 }
 
 /**
- * 区間（from〜to 秒）のトピックを決める。区切りを入れ、その区間にあるしおり（時間の付いた行）も同じトピックへ移す
+ * 区間（from〜to 秒）のトピックを決める。区切りを入れ、その区間にあるしおり（時間の付いた行）も同じトピックへ移す。
+ * 区切りを打つときも、これでトピックなしの区間を入れる
  * （区間とその中のしおりのトピックが食い違うと、レッスンページと再生画面で見出しが変わってしまうため）
  */
 export async function setChapterTopic(db: SQLiteDatabase, lessonId: string, from: number, to: number, topicKey: string | null) {
@@ -285,17 +286,19 @@ export async function setChapterTopic(db: SQLiteDatabase, lessonId: string, from
   });
 }
 
-/** 「この時間からのトピック」を選び直す */
-export async function setChapterCut(db: SQLiteDatabase, lessonId: string, at: number, topicKey: string | null) {
-  await db.runAsync(
-    'INSERT INTO lesson_chapters (lesson_id, at, topic_key) VALUES (?, ?, ?) ON CONFLICT(lesson_id, at) DO UPDATE SET topic_key = excluded.topic_key',
-    lessonId, at, topicKey,
-  );
+/**
+ * 区切りを消す。消した区間（at〜to）は前のチャプターとつながるので、その中のしおりも前のチャプターのトピックへ移す
+ */
+export async function removeChapterCut(db: SQLiteDatabase, lessonId: string, at: number, to: number, prevTopicKey: string | null) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM lesson_chapters WHERE lesson_id = ? AND at = ?', lessonId, at);
+    await db.runAsync("UPDATE lines SET topic_key = ? WHERE lesson_id = ? AND kind = 'learned' AND at >= ? AND at < ?", prevTopicKey, lessonId, at, to);
+  });
 }
 
 /**
  * 録音を消す。元に戻せない。
- * - レッスン録音：書いた行は残し（録音の時間は外れる）、名前のないしおりとチャプターの選び直しは消す
+ * - レッスン録音：書いた行は残し（録音の時間は外れる）、名前のないしおりとチャプターの区切りは消す
  * - ほかの録音：しおりも一緒に消える
  * 消したファイル名を返す
  */

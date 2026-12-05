@@ -1,6 +1,8 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 
+import { CHAPTERS_FROM_LINES } from './schema';
+
 // 開発用：Web で見た目を確かめるための見本データ。
 // 開発中の Web で http://localhost:8081/?seed を開くと、今のデータを全部消して入れ直す（iPhone では動かない）。
 // 録音は file を「seed:秒数」にしておき、再生するときに無音の音声をその場で作る（lib/audio-files.ts）
@@ -11,6 +13,8 @@ export async function seedIfAsked(db: SQLiteDatabase) {
   const url = new URL(window.location.href);
   if (!url.searchParams.has('seed')) return;
   await seed(db);
+  // チャプターは、見本の行のトピックが変わるところで区切っておく
+  await db.execAsync(CHAPTERS_FROM_LINES);
   url.searchParams.delete('seed');
   window.history.replaceState(null, '', url.toString());
 }

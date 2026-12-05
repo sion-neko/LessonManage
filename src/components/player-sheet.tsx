@@ -6,7 +6,7 @@ import Animated, { Easing, interpolate, interpolateColor, runOnJS, useAnimatedSt
 
 import { usePlayer } from '@/state/player';
 import { BarContent, BAR_BG } from './play-bar';
-import { DARK, PlayerView } from './player-view';
+import { PLAYER_BG, PlayerView } from './player-view';
 
 // 再生画面を、ミニプレーヤー（再生バー）から広げて出し、閉じるとミニプレーヤーへ縮めて戻す層。
 // 別の画面として下から出すと、ミニプレーヤーと違うところから出てきて気持ち悪いので、
@@ -170,7 +170,7 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
       width: interpolate(p, [0, 1], [f.w, W]),
       height: interpolate(p, [0, 1], [f.h, H]),
       borderRadius: interpolate(p, [0, 1], [BAR_RADIUS, 0]) + Math.min(drag.value / 8, 24),
-      backgroundColor: fromBar.value ? interpolateColor(p, [0, 0.5], [BAR_BG, DARK]) : DARK,
+      backgroundColor: fromBar.value ? interpolateColor(p, [0, 0.5], [BAR_BG, PLAYER_BG]) : PLAYER_BG,
     };
   });
   // 再生バーの中身はすぐ消し、再生画面の中身は少し遅れて出す（入れ替わりを1枚の箱の中で）
@@ -188,7 +188,7 @@ export function PlayerSheetProvider({ children }: { children: ReactNode }) {
       {children}
       {open && (
         <Animated.View style={[styles.box, box]}>
-          {expanded && <StatusBar style="light" />}
+          {expanded && <StatusBar style="dark" />}
           <Animated.View style={[styles.mini, mini]} pointerEvents="none">
             <BarContent />
           </Animated.View>

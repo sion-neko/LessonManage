@@ -2,6 +2,20 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 // データは端末の SQLite に置く（docs/adr/0001）。
 // 形を変えるときは、下の MIGRATIONS の最後に足す。すでにある分は書き換えない（使っている人のデータが壊れるため）
+/**
+ * 時間の付いた行のトピックが変わるところを、チャプターの区切りとして書き出す（すでにある区切りはそのまま）。
+ * いちばん初めの区間は 0 秒から始める
+ */
+export const CHAPTERS_FROM_LINES = `
+  INSERT OR IGNORE INTO lesson_chapters (lesson_id, at, topic_key)
+  SELECT lesson_id, CASE WHEN rn = 1 THEN 0 ELSE at END, topic_key FROM (
+    SELECT lesson_id, at, topic_key,
+      LAG(topic_key) OVER (PARTITION BY lesson_id ORDER BY at, pos) AS prev,
+      ROW_NUMBER() OVER (PARTITION BY lesson_id ORDER BY at, pos) AS rn
+    FROM lines WHERE kind = 'learned' AND at IS NOT NULL
+  ) WHERE rn = 1 OR prev IS NOT topic_key;
+`;
+
 const MIGRATIONS: string[] = [
   // 1：フォルダ・曲・レッスン・トピック・行
   `
@@ -105,6 +119,9 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (lesson_id, at)
   );
   `,
+  // 5：チャプターは手で打った区切りだけにする（しおりのトピックから区間を作るのをやめる）。
+  //  これまで行のトピックから作っていた区間を、区切りとして書き出しておく
+  CHAPTERS_FROM_LINES,
 ];
 
 export async function migrate(db: SQLiteDatabase) {

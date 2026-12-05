@@ -17,7 +17,8 @@ export type MenuItem = {
   onPress: () => void;
 };
 
-export type Anchor = { top: number; left?: number; right?: number };
+/** top で真下に、bottom で真上に開く（画面の下の方のボタンから開くとき） */
+export type Anchor = { top?: number; bottom?: number; left?: number; right?: number };
 
 // 見出しや•••の真下に開く小さなメニュー。外を押すと閉じる。
 // 白いページの上に白いメニューが出ると境目が分からないので、後ろをうっすら暗くし、細い線と濃いめの影で縁取る
@@ -43,7 +44,7 @@ export function PopupMenu({
     <Modal visible={visible && !!anchor} transparent animationType="fade" onRequestClose={onClose} onDismiss={runPending}>
       <Pressable style={[StyleSheet.absoluteFill, styles.dim]} onPress={onClose} accessibilityLabel="メニューを閉じる" />
       {anchor && (
-        <View style={[styles.menu, { top: anchor.top, left: anchor.left, right: anchor.right }]}>
+        <View style={[styles.menu, { top: anchor.top, bottom: anchor.bottom, left: anchor.left, right: anchor.right }]}>
           <View style={styles.clip}>
             {items.map((it, i) => (
               <Pressable

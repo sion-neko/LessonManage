@@ -29,6 +29,7 @@ const NAMES = {
   trash: { ios: 'trash', android: 'delete', web: 'delete' },
   eq: { ios: 'waveform', android: 'graphic_eq', web: 'graphic_eq' },
   flag: { ios: 'flag.fill', android: 'flag', web: 'flag' },
+  bookmark: { ios: 'bookmark', android: 'bookmark', web: 'bookmark' },
   closeDown: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
 } as const;
 
