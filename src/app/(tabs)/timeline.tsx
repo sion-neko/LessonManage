@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FolderHeader } from '@/components/folder-header';
 import { Icon } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
+import { PlayGlyph } from '@/components/glyphs';
 import { C } from '@/constants/colors';
 import type { Lesson, Line, Memo, Recording } from '@/data/types';
 import { fakeWave } from '@/lib/chapters';
@@ -116,7 +117,9 @@ export default function TimelineScreen() {
               {it.line.text}
               {lr && it.line.at != null && (
                 <Text style={styles.at} onPress={() => player.play(lr, it.line.at)} accessibilityLabel={`${fmtDur(it.line.at)}から再生`}>
-                  {'  '}▶{fmtDur(it.line.at)}
+                  {'  '}
+                  <PlayGlyph size={9} color={C.accent} />
+                  {fmtDur(it.line.at)}
                 </Text>
               )}
             </Text>

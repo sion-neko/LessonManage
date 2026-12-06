@@ -7,6 +7,7 @@ import { useDeleter } from '@/components/delete-sheet';
 import { HeaderMore } from '@/components/header-more';
 import { Icon } from '@/components/icon';
 import { LsHeading, NoneYet } from '@/components/lesson-parts';
+import { AtPlay } from '@/components/line-list';
 import { FoldButton, MemoDays } from '@/components/memo-days';
 import { RecordDock } from '@/components/play-bar';
 import { RecList } from '@/components/rec-list';
@@ -111,7 +112,7 @@ export default function SongScreen() {
                       {n.at != null &&
                         (lr ? (
                           <Pressable onPress={() => player.play(lr, n.at)} hitSlop={8} accessibilityLabel={`${fmtDur(n.at)}から再生`}>
-                            <Text style={styles.at}>▶{fmtDur(n.at)}</Text>
+                            <AtPlay at={n.at} />
                           </Pressable>
                         ) : (
                           <Text style={[styles.at, { color: C.muted }]}>{fmtDur(n.at)}</Text>

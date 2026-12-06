@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
   mainCol: { alignItems: 'center', gap: 6 },
   recDot: { width: 60, height: 60, borderRadius: 30, backgroundColor: C.rec },
   pauseIcon: { flexDirection: 'row', gap: 8 },
-  pauseBar: { width: 9, height: 28, borderRadius: 2, backgroundColor: C.rec },
+  pauseBar: { width: 9, height: 28, borderRadius: 4, backgroundColor: C.rec },
   ring: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   btnLabel: { color: C.muted, fontSize: 13 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2 },

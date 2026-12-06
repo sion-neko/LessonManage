@@ -74,5 +74,5 @@ const styles = StyleSheet.create({
   time: { color: '#fff', fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   what: { flex: 1, color: '#fff', fontSize: 15 },
   stop: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  stopSq: { width: 12, height: 12, borderRadius: 2, backgroundColor: C.rec },
+  stopSq: { width: 12, height: 12, borderRadius: 3.5, backgroundColor: C.rec },
 });
