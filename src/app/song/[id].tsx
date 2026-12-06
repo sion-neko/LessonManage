@@ -7,9 +7,11 @@ import { useDeleter } from '@/components/delete-sheet';
 import { HeaderMore } from '@/components/header-more';
 import { Icon } from '@/components/icon';
 import { LsHeading, NoneYet } from '@/components/lesson-parts';
+import { AtPlay } from '@/components/line-list';
 import { FoldButton, MemoDays } from '@/components/memo-days';
 import { RecordDock } from '@/components/play-bar';
 import { RecList } from '@/components/rec-list';
+import { RenameSongDialog } from '@/components/rename-song-dialog';
 import { Segment } from '@/components/segment';
 import { C } from '@/constants/colors';
 import * as repo from '@/db/repo';
@@ -33,6 +35,7 @@ export default function SongScreen() {
   const [view, setView] = useState<'sum' | 'rec'>(initialView === 'rec' ? 'rec' : 'sum');
   const [learnedOpen, setLearnedOpen] = useState(false);
   const del = useDeleter();
+  const [renaming, setRenaming] = useState(false);
   const song = data.songs.find((s) => s.id === id);
   if (!song) {
     return (
@@ -67,7 +70,14 @@ export default function SongScreen() {
       <Stack.Screen
         options={{
           title: '',
-          headerRight: () => <HeaderMore items={[{ key: 'del', label: 'この曲を削除', icon: 'trash', danger: true, onPress: () => del.song(song, { leave: () => router.back() }) }]} />,
+          headerRight: () => (
+            <HeaderMore
+              items={[
+                { key: 'rename', label: '名前を変える', icon: 'pen', onPress: () => setRenaming(true) },
+                { key: 'del', label: 'この曲を削除', icon: 'trash', danger: true, onPress: () => del.song(song, { leave: () => router.back() }) },
+              ]}
+            />
+          ),
         }}
       />
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
@@ -102,7 +112,7 @@ export default function SongScreen() {
                       {n.at != null &&
                         (lr ? (
                           <Pressable onPress={() => player.play(lr, n.at)} hitSlop={8} accessibilityLabel={`${fmtDur(n.at)}から再生`}>
-                            <Text style={styles.at}>▶{fmtDur(n.at)}</Text>
+                            <AtPlay at={n.at} />
                           </Pressable>
                         ) : (
                           <Text style={[styles.at, { color: C.muted }]}>{fmtDur(n.at)}</Text>
@@ -149,6 +159,7 @@ export default function SongScreen() {
       ) : (
         <RecordDock bottom={Math.max(insets.bottom, 16) + 8} />
       )}
+      <RenameSongDialog song={song} visible={renaming} onClose={() => setRenaming(false)} />
       {del.sheet}
     </View>
   );

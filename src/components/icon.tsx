@@ -1,5 +1,7 @@
 import { SymbolView } from 'expo-symbols';
-import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
+import { View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native';
+
+import { PauseGlyph, PlayGlyph, StopGlyph } from './glyphs';
 
 // iOS は SF Symbols、Android と Web は Material Symbols
 const NAMES = {
@@ -31,6 +33,8 @@ const NAMES = {
   flag: { ios: 'flag.fill', android: 'flag', web: 'flag' },
   bookmark: { ios: 'bookmark', android: 'bookmark', web: 'bookmark' },
   closeDown: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
+  calendar: { ios: 'calendar', android: 'calendar_today', web: 'calendar_today' },
+  folder: { ios: 'folder', android: 'drive_file_move', web: 'drive_file_move' },
 } as const;
 
 export type IconName = keyof typeof NAMES;
@@ -46,5 +50,13 @@ export function Icon({
   color: ColorValue;
   style?: StyleProp<ViewStyle>;
 }) {
+  // 再生・一時停止・停止は、角を丸めた形で描く（glyphs.tsx）
+  const Glyph = name === 'play' ? PlayGlyph : name === 'pause' ? PauseGlyph : name === 'stop' ? StopGlyph : null;
+  if (Glyph)
+    return (
+      <View style={style}>
+        <Glyph size={size} color={color} />
+      </View>
+    );
   return <SymbolView name={NAMES[name]} size={size} tintColor={color} style={style} />;
 }

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { SwipeDelete, useDeleter } from '@/components/delete-sheet';
 import { FolderHeader } from '@/components/folder-header';
+import { useNotice } from '@/components/notice';
 import { Dialog, DialogButtons, dialogStyles } from '@/components/dialog';
 import { Blank, ListGroup, ListRow, PlusButton, SectionLabel } from '@/components/ui';
 import { C } from '@/constants/colors';
@@ -20,14 +21,17 @@ export default function SongsScreen() {
     .map((s) => ({ ...s, last: lastOf(s.id) }))
     .sort((a, b) => (a.last === b.last ? 0 : a.last < b.last ? 1 : -1));
   const del = useDeleter();
+  const notice = useNotice();
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
 
   const add = async () => {
     const t = title.trim();
     if (!t || !folder) return;
-    await act((db) => repo.addSong(db, folder.id, t));
+    const r = await act((db) => repo.addOrFindSong(db, folder.id, t));
     setAdding(false);
+    // 同じ名前の曲がすでにあれば、新しく作らずにその曲を使う（枠が消えてから知らせる。枠の上には出ないため）
+    if (r.existed) setTimeout(() => notice.show(`すでにある「${r.title}」を使います`), 350);
   };
 
   return (

@@ -3,9 +3,11 @@ import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, Vi
 
 import { C } from '@/constants/colors';
 import * as repo from '@/db/repo';
+import type { AppData } from '@/data/types';
 import { songsOf, useLoadedState } from '@/state/app-state';
 import { Icon } from './icon';
 import { useKeyboardLift } from './keyboard-lift';
+import { useNotice } from './notice';
 
 /** 曲の ID、null は曲なし */
 export type SongChoice = string | null;
@@ -28,17 +30,11 @@ export function SongPicker({
   onClose: () => void;
 }) {
   const { data, act } = useLoadedState();
+  const notice = useNotice();
   const [newSong, setNewSong] = useState<string | null>(null);
   const lift = useKeyboardLift(visible);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const songs = songsOf(data, folderId);
-  const lesson = lessonId ? data.lessons.find((l) => l.id === lessonId) : undefined;
-  const lessonSongs = lesson ? lesson.topics.flatMap((t) => (t.kind === 'song' ? [t.songId] : [])) : [];
-  const practices = data.recordings.filter((r) => r.folderId === folderId && r.kind === 'practice');
-  const order: string[] = [];
-  for (const r of practices) if (r.songId && !order.includes(r.songId) && songs.some((s) => s.id === r.songId)) order.push(r.songId);
-  for (const id of lessonSongs) if (!order.includes(id)) order.push(id);
-  for (const s of songs) if (!order.includes(s.id)) order.push(s.id);
+  const order = songOrder(data, folderId, lessonId);
 
   const choose = (id: SongChoice) => {
     onChoose(id);
@@ -48,8 +44,10 @@ export function SongPicker({
   const add = async () => {
     const t = newSong?.trim();
     if (!t) return;
-    const id = await act((db) => repo.addSong(db, folderId, t));
-    choose(id);
+    const r = await act((db) => repo.addOrFindSong(db, folderId, t));
+    choose(r.id);
+    // 同じ名前の曲がすでにあれば、新しく作らずにその曲を選ぶ（一覧が消えてから知らせる）
+    if (r.existed) setTimeout(() => notice.show(`すでにある「${r.title}」を使います`), 350);
   };
 
   return (
@@ -91,6 +89,19 @@ export function SongPicker({
       </Animated.View>
     </Modal>
   );
+}
+
+/** 曲の一覧の並び：最近録った順の曲 → そのレッスンで扱った曲 → ほかの曲（録る前の一覧と、録音を直す一覧で同じ） */
+export function songOrder(data: AppData, folderId: string, lessonId: string | null): string[] {
+  const songs = songsOf(data, folderId);
+  const lesson = lessonId ? data.lessons.find((l) => l.id === lessonId) : undefined;
+  const lessonSongs = lesson ? lesson.topics.flatMap((t) => (t.kind === 'song' ? [t.songId] : [])) : [];
+  const practices = data.recordings.filter((r) => r.folderId === folderId && r.kind === 'practice');
+  const order: string[] = [];
+  for (const r of practices) if (r.songId && !order.includes(r.songId) && songs.some((s) => s.id === r.songId)) order.push(r.songId);
+  for (const id of lessonSongs) if (!order.includes(id) && songs.some((s) => s.id === id)) order.push(id);
+  for (const s of songs) if (!order.includes(s.id)) order.push(s.id);
+  return order;
 }
 
 export function songTitle(songs: { id: string; title: string }[], id: SongChoice) {

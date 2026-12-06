@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { C } from '@/constants/colors';
 import { fmtDur } from '@/state/recorder';
+import { PlayGlyph } from './glyphs';
 
 export type EditableItem = { id: string; text: string; at?: number };
 
@@ -67,7 +68,7 @@ export function LineList({
             {it.at != null &&
               (atStyle === 'saved' && onAtPress ? (
                 <Pressable onPress={() => onAtPress(it.at as number)} hitSlop={8} accessibilityLabel={`${fmtDur(it.at)}から再生`}>
-                  <Text style={styles.at}>▶{fmtDur(it.at)}</Text>
+                  <AtPlay at={it.at} />
                 </Pressable>
               ) : (
                 <Text style={[styles.at, atStyle === 'live' ? { color: C.rec } : { color: C.muted }]}>{fmtDur(it.at)}</Text>
@@ -175,5 +176,16 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#aeaeb2' },
   gap: { minHeight: 30, paddingVertical: 4, paddingHorizontal: 20, justifyContent: 'center' },
   placeholder: { color: C.chevron, fontSize: 14 },
+  atRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 6 },
   at: { marginLeft: 6, fontSize: 12, lineHeight: 25, fontWeight: '600', color: C.accent, fontVariant: ['tabular-nums'] },
 });
+
+/** 行の右の「▶12:40」。▶ は角を丸めた形（glyphs.tsx） */
+export function AtPlay({ at, color = C.accent }: { at: number; color?: string }) {
+  return (
+    <View style={styles.atRow}>
+      <PlayGlyph size={9} color={color} />
+      <Text style={[styles.at, { marginLeft: 0, color }]}>{fmtDur(at)}</Text>
+    </View>
+  );
+}

@@ -8,6 +8,7 @@ import { Sheet } from './sheet';
 import { LineList } from './line-list';
 import { PopupMenu, type Anchor } from './popup-menu';
 import { ConfirmDialog } from './dialog';
+import { RecEditDialog } from './rec-edit-dialog';
 import { useScreenInsets } from './rec-bar';
 import { C } from '@/constants/colors';
 import * as repo from '@/db/repo';
@@ -62,6 +63,7 @@ function PlayerBody({
   const pos = Math.min(scrub ?? p.position, dur);
   const [rateMenu, setRateMenu] = useState<Anchor | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const rateRef = useRef<ComponentRef<typeof Pressable>>(null);
 
@@ -169,6 +171,12 @@ function PlayerBody({
               accessibilityLabel={`再生の速さ ${p.rate}倍`}>
               <Text style={[styles.rateText, p.rate !== 1 && { color: C.accentDark }]}>{p.rate}×</Text>
             </Pressable>
+            {/* 個人練・曲の録音は、曲・どのレッスンの後か・メモを直せる（曲違いのまま録ったときのため）。レッスン録音はレッスンそのものの記録なので直さない */}
+            {rec.kind !== 'lesson' && (
+              <Pressable onPress={() => setEditing(true)} style={({ pressed }) => [styles.circleBtn, pressed && { opacity: 0.6 }]} hitSlop={6} accessibilityLabel="録音を直す">
+                <Icon name="pen" size={14} color={C.fg} />
+              </Pressable>
+            )}
             <Pressable onPress={() => setConfirmDelete(true)} style={({ pressed }) => [styles.circleBtn, pressed && { opacity: 0.6 }]} hitSlop={6} accessibilityLabel="録音を削除">
               <Icon name="trash" size={14} color={C.fg} />
             </Pressable>
@@ -308,6 +316,8 @@ function PlayerBody({
           );
         })}
       </Sheet>
+
+      {rec.kind !== 'lesson' && <RecEditDialog rec={rec} visible={editing} onClose={() => setEditing(false)} />}
 
       {/* 消すと再生画面が閉じるので、確認が消えきってから消す */}
       <ConfirmDialog
