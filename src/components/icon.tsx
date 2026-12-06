@@ -31,6 +31,8 @@ const NAMES = {
   flag: { ios: 'flag.fill', android: 'flag', web: 'flag' },
   bookmark: { ios: 'bookmark', android: 'bookmark', web: 'bookmark' },
   closeDown: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
+  calendar: { ios: 'calendar', android: 'calendar_today', web: 'calendar_today' },
+  folder: { ios: 'folder', android: 'drive_file_move', web: 'drive_file_move' },
 } as const;
 
 export type IconName = keyof typeof NAMES;

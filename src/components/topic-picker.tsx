@@ -15,6 +15,9 @@ export function TopicPicker({ lesson, visible, onClose }: { lesson: Lesson; visi
   const { data, act } = useLoadedState();
   const [newSong, setNewSong] = useState<string | null>(null);
   const [newWord, setNewWord] = useState('');
+  const [sameSong, setSameSong] = useState<string | null>(null);
+  // 閉じたら知らせも消す
+  if (!visible && sameSong) setSameSong(null);
   const songs = songsOf(data, lesson.folderId);
 
   // 曲以外のトピック：このレッスンのもの → ほかのレッスンで使ったもの（新しい順、同じ名前は1つに）
@@ -35,14 +38,18 @@ export function TopicPicker({ lesson, visible, onClose }: { lesson: Lesson; visi
     const t = wordTopic(label);
     act((db) => (t ? repo.removeTopic(db, lesson.id, t.key) : repo.addWordTopic(db, lesson.id, label)));
   };
-  const addSong = () => {
+  // 同じ名前の曲がすでにあれば、新しく作らずにその曲に丸を付ける。シートの上には通知が出ないので、欄の下に書いて知らせる
+  const addSong = async () => {
     const title = newSong?.trim();
     if (!title) return;
-    act(async (db) => {
-      const id = await repo.addSong(db, lesson.folderId, title);
-      await repo.addSongTopic(db, lesson.id, id);
-    });
     setNewSong(null);
+    const r = await act(async (db) => {
+      const found = await repo.addOrFindSong(db, lesson.folderId, title);
+      const on = await db.getFirstAsync('SELECT 1 FROM lesson_topics WHERE lesson_id = ? AND song_id = ?', lesson.id, found.id);
+      if (!on) await repo.addSongTopic(db, lesson.id, found.id);
+      return found;
+    });
+    setSameSong(r.existed ? r.title : null);
   };
   const addWord = () => {
     const label = newWord.trim();
@@ -67,8 +74,14 @@ export function TopicPicker({ lesson, visible, onClose }: { lesson: Lesson; visi
           <Text style={styles.optText}>{s.title}</Text>
         </Option>
       ))}
+      {!!sameSong && <Text style={styles.same}>すでにある「{sameSong}」を使います</Text>}
       {newSong === null ? (
-        <Pressable onPress={() => setNewSong('')} style={{ paddingVertical: 8 }}>
+        <Pressable
+          onPress={() => {
+            setNewSong('');
+            setSameSong(null);
+          }}
+          style={{ paddingVertical: 8 }}>
           <Text style={styles.more}>＋ 新しい曲</Text>
         </Pressable>
       ) : (
@@ -143,6 +156,7 @@ const styles = StyleSheet.create({
   boxOn: { backgroundColor: C.accent, borderColor: C.accent },
   note: { fontSize: 12, color: C.muted },
   more: { fontSize: 15, color: C.accentDark },
+  same: { paddingTop: 4, fontSize: 13, color: C.muted },
   newRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   newInput: { flex: 1, minWidth: 0, height: 42, borderRadius: 12, backgroundColor: C.card, paddingHorizontal: 14, fontSize: 16, color: C.fg },
   newBtn: { backgroundColor: C.accent, borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' },

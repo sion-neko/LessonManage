@@ -1,16 +1,18 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState, type ComponentRef } from 'react';
+import { Stack, router, useLocalSearchParams, useNavigation, type NativeStackNavigationProp } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDeleter } from '@/components/delete-sheet';
 import { ChapterBar } from '@/components/chapter-bar';
+import { DateDialog } from '@/components/date-dialog';
 import { HeaderMore } from '@/components/header-more';
 import { LsHeading, TopicHeading } from '@/components/lesson-parts';
 import { RecordDock } from '@/components/play-bar';
 import { Icon } from '@/components/icon';
 import { LineList } from '@/components/line-list';
 import { MemoDays } from '@/components/memo-days';
+import { MoveLessonDialog } from '@/components/move-lesson-dialog';
 import { usePlayerSheet } from '@/components/player-sheet';
 import { RecList } from '@/components/rec-list';
 import { Segment } from '@/components/segment';
@@ -45,6 +47,24 @@ export default function LessonScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const headingY = useRef<Record<string, number>>({});
   const del = useDeleter();
+  const [dateOpen, setDateOpen] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
+
+  // 何も書かず、トピックも選ばず、録音もしなかったレッスンは、ページを離れるときに捨てる
+  // （＋を押して戻っただけで空のレッスンが直近のレッスンになり、ホームのやることが見えなくなるのを防ぐ）
+  const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
+  const recRef = useRef(rec.target);
+  useEffect(() => {
+    recRef.current = rec.target;
+  });
+  // 画面が取り除かれたあとに届く（戻る・スワイプで閉じたとき）。届く前に後片付けが走るので、購読を外すのは少し遅らせる
+  useEffect(() => {
+    const off = navigation.addListener('removed', () => {
+      if (recRef.current?.lessonId === id) return;
+      act((db) => repo.dropLessonIfEmpty(db, id));
+    });
+    return () => queueMicrotask(off);
+  }, [navigation, act, id]);
 
   if (!lesson) {
     return (
@@ -97,7 +117,14 @@ export default function LessonScreen() {
         options={{
           title: '',
           headerRight: () => (
-            <HeaderMore items={[{ key: 'del', label: 'このレッスンを削除', icon: 'trash', danger: true, onPress: () => del.lesson(lesson, { leave: () => router.back() }) }]} />
+            <HeaderMore
+              items={[
+                { key: 'date', label: '日付を変える', icon: 'calendar', onPress: () => setDateOpen(true) },
+                // フォルダが1つなら移す先がないので出さない
+                ...(data.folders.length > 1 ? [{ key: 'move', label: 'ほかのフォルダへ移す', icon: 'folder' as const, onPress: () => setMoveOpen(true) }] : []),
+                { key: 'del', label: 'このレッスンを削除', icon: 'trash', danger: true, onPress: () => del.lesson(lesson, { leave: () => router.back() }) },
+              ]}
+            />
           ),
         }}
       />
@@ -190,6 +217,14 @@ export default function LessonScreen() {
 
       <TopicPicker lesson={lesson} visible={picker} onClose={() => setPicker(false)} />
       <TopicSheet lesson={lesson} topic={editTopic} onClose={() => setEditTopic(null)} />
+      <DateDialog
+        visible={dateOpen}
+        title="レッスンの日付"
+        value={lesson.date}
+        onChoose={(d) => act((db) => repo.setLessonDate(db, lesson.id, d))}
+        onClose={() => setDateOpen(false)}
+      />
+      <MoveLessonDialog lesson={lesson} visible={moveOpen} onClose={() => setMoveOpen(false)} />
       {del.sheet}
     </View>
   );

@@ -145,6 +145,163 @@ export async function deleteSong(db: SQLiteDatabase, id: string): Promise<string
   return gone.map((r) => r.file);
 }
 
+/**
+ * 曲名を比べるための形。全角と半角、大文字と小文字、空白の有無の違いは同じ名前とみなす（docs/requirements.md「同じ名前の曲」）
+ */
+export function songKey(title: string) {
+  return title.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+}
+
+/** フォルダの中の同じ名前の曲（なければ null）。except は比べない曲（名前を変えている曲自身） */
+export async function findSameSong(db: SQLiteDatabase, folderId: string, title: string, except?: string): Promise<{ id: string; title: string } | null> {
+  const songs = await db.getAllAsync<{ id: string; title: string }>('SELECT id, title FROM songs WHERE folder_id = ? ORDER BY created_at', folderId);
+  const k = songKey(title);
+  return songs.find((s) => s.id !== except && songKey(s.title) === k) ?? null;
+}
+
+/**
+ * 曲を足す入口から使う。同じフォルダに同じ名前の曲があれば新しく作らず、その曲を使う。
+ * existed：すでにあった曲を使ったか（「すでにある「○○」を使います」と出すため）
+ */
+export async function addOrFindSong(db: SQLiteDatabase, folderId: string, title: string): Promise<{ id: string; title: string; existed: boolean }> {
+  const same = await findSameSong(db, folderId, title);
+  if (same) return { ...same, existed: true };
+  return { id: await addSong(db, folderId, title), title, existed: false };
+}
+
+/** 曲名を変える（同じ名前の曲がないことは呼ぶ側で確かめる） */
+export async function renameSong(db: SQLiteDatabase, id: string, title: string) {
+  await db.runAsync('UPDATE songs SET title = ? WHERE id = ?', title, id);
+}
+
+/** 1つにまとめるときに移るものの件数（まとめる前に見せる） */
+export async function songContents(db: SQLiteDatabase, id: string) {
+  const r = await db.getFirstAsync<{ lessons: number; recordings: number; memos: number }>(
+    `SELECT (SELECT COUNT(DISTINCT lesson_id) FROM lesson_topics WHERE song_id = $id) AS lessons,
+            (SELECT COUNT(*) FROM recordings WHERE song_id = $id) AS recordings,
+            (SELECT COUNT(*) FROM memos WHERE song_id = $id) AS memos`,
+    { $id: id },
+  );
+  return { lessons: r?.lessons ?? 0, recordings: r?.recordings ?? 0, memos: r?.memos ?? 0 };
+}
+
+/**
+ * 曲 from を曲 into にまとめる。録音・メモ・扱ったレッスン（トピック）と、その下の学んだことの行を into へ移し、from を消す。
+ * 同じレッスンで両方をトピックにしていたら、トピックを1つにし、行とチャプターは into のトピックへ寄せる
+ */
+async function mergeSongInTx(db: SQLiteDatabase, from: string, into: string) {
+  const topics = await db.getAllAsync<{ lesson_id: string; key: string }>('SELECT lesson_id, key FROM lesson_topics WHERE song_id = ?', from);
+  for (const t of topics) {
+    const has = await db.getFirstAsync<{ key: string }>('SELECT key FROM lesson_topics WHERE lesson_id = ? AND song_id = ?', t.lesson_id, into);
+    if (has) {
+      await db.runAsync('UPDATE lines SET topic_key = ? WHERE lesson_id = ? AND topic_key = ?', has.key, t.lesson_id, t.key);
+      await db.runAsync('UPDATE lesson_chapters SET topic_key = ? WHERE lesson_id = ? AND topic_key = ?', has.key, t.lesson_id, t.key);
+      await db.runAsync('DELETE FROM lesson_topics WHERE lesson_id = ? AND key = ?', t.lesson_id, t.key);
+    } else {
+      await db.runAsync('UPDATE lesson_topics SET song_id = ? WHERE lesson_id = ? AND key = ?', into, t.lesson_id, t.key);
+    }
+  }
+  await db.runAsync('UPDATE memos SET song_id = ? WHERE song_id = ?', into, from);
+  await db.runAsync('UPDATE recordings SET song_id = ? WHERE song_id = ?', into, from);
+  await db.runAsync('DELETE FROM songs WHERE id = ?', from);
+}
+
+export async function mergeSong(db: SQLiteDatabase, from: string, into: string) {
+  await db.withTransactionAsync(() => mergeSongInTx(db, from, into));
+}
+
+/** 曲 songId をフォルダ folderId で使う形に：同じフォルダならそのまま、違えばそのフォルダの同じ名前の曲（なければ作る） */
+async function songInFolder(db: SQLiteDatabase, songId: string, folderId: string): Promise<string> {
+  const s = await db.getFirstAsync<{ folder_id: string; title: string }>('SELECT folder_id, title FROM songs WHERE id = ?', songId);
+  if (!s || s.folder_id === folderId) return songId;
+  return (await addOrFindSong(db, folderId, s.title)).id;
+}
+
+// ── レッスンの日付・ほかのフォルダへ移す・空のレッスン ──
+
+/** レッスンの日付を変える。レッスン録音の日付も同じ日付にする（個人練の録音は録った日のまま） */
+export async function setLessonDate(db: SQLiteDatabase, id: string, date: string) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('UPDATE lessons SET date = ? WHERE id = ?', date, id);
+    await db.runAsync("UPDATE recordings SET date = ? WHERE lesson_id = ? AND kind = 'lesson'", date, id);
+  });
+}
+
+/**
+ * レッスンをほかのフォルダへ移すと何が起きるか（移す前に見せる）。
+ * 曲は、移す先の同じ名前の曲に付け替える（reuse）。なければ移す先に作る（create）
+ */
+export async function lessonMovePlan(db: SQLiteDatabase, lessonId: string, toFolderId: string) {
+  const songs = await lessonSongs(db, lessonId);
+  const reuse: string[] = [];
+  const create: string[] = [];
+  for (const s of songs) ((await findSameSong(db, toFolderId, s.title)) ? reuse : create).push(s.title);
+  const r = await db.getFirstAsync<{ lines: number; recordings: number; memos: number }>(
+    `SELECT (SELECT COUNT(*) FROM lines WHERE lesson_id = $id) AS lines,
+            (SELECT COUNT(*) FROM recordings WHERE lesson_id = $id) AS recordings,
+            (SELECT COUNT(*) FROM memos WHERE lesson_id = $id) AS memos`,
+    { $id: lessonId },
+  );
+  return { lines: r?.lines ?? 0, recordings: r?.recordings ?? 0, memos: r?.memos ?? 0, reuse, create };
+}
+
+/** このレッスンが使っている曲（トピックの曲と、このレッスン後の個人練の曲） */
+async function lessonSongs(db: SQLiteDatabase, lessonId: string) {
+  return db.getAllAsync<{ id: string; title: string }>(
+    `SELECT id, title FROM songs WHERE id IN (
+       SELECT song_id FROM lesson_topics WHERE lesson_id = $id AND song_id IS NOT NULL
+       UNION SELECT song_id FROM recordings WHERE lesson_id = $id AND song_id IS NOT NULL
+     ) ORDER BY created_at`,
+    { $id: lessonId },
+  );
+}
+
+/**
+ * レッスンをほかのフォルダへ移す。やること・学んだこと・レッスン録音・このレッスン後の個人練（録音・メモ）も一緒に移る。
+ * 曲は移す先の同じ名前の曲に付け替え、なければ移す先に作る。
+ * このレッスンのためだけに作った曲（ほかのレッスン・メモ・録音で使っていない曲）は、元のフォルダに残さない
+ */
+export async function moveLesson(db: SQLiteDatabase, lessonId: string, toFolderId: string) {
+  await db.withTransactionAsync(async () => {
+    for (const s of await lessonSongs(db, lessonId)) {
+      const elsewhere = await db.getFirstAsync<{ n: number }>(
+        `SELECT (SELECT COUNT(*) FROM lesson_topics WHERE song_id = $s AND lesson_id <> $l)
+              + (SELECT COUNT(*) FROM memos WHERE song_id = $s AND (lesson_id IS NULL OR lesson_id <> $l))
+              + (SELECT COUNT(*) FROM recordings WHERE song_id = $s AND (lesson_id IS NULL OR lesson_id <> $l)) AS n`,
+        { $s: s.id, $l: lessonId },
+      );
+      const only = (elsewhere?.n ?? 0) === 0;
+      const same = await findSameSong(db, toFolderId, s.title);
+      if (only && !same) {
+        // このレッスンだけの曲は、曲ごと移す
+        await db.runAsync('UPDATE songs SET folder_id = ? WHERE id = ?', toFolderId, s.id);
+        continue;
+      }
+      const target = same?.id ?? (await addSong(db, toFolderId, s.title));
+      await db.runAsync('UPDATE lesson_topics SET song_id = ? WHERE lesson_id = ? AND song_id = ?', target, lessonId, s.id);
+      await db.runAsync('UPDATE recordings SET song_id = ? WHERE lesson_id = ? AND song_id = ?', target, lessonId, s.id);
+      if (only) await db.runAsync('DELETE FROM songs WHERE id = ?', s.id);
+    }
+    await db.runAsync('UPDATE recordings SET folder_id = ? WHERE lesson_id = ?', toFolderId, lessonId);
+    await db.runAsync('UPDATE memos SET folder_id = ? WHERE lesson_id = ?', toFolderId, lessonId);
+    await db.runAsync('UPDATE lessons SET folder_id = ? WHERE id = ?', toFolderId, lessonId);
+  });
+}
+
+/** 何も書かず、トピックも選ばず、録音もしなかったレッスンなら消す（ページを離れるとき） */
+export async function dropLessonIfEmpty(db: SQLiteDatabase, id: string): Promise<boolean> {
+  const r = await db.getFirstAsync<{ n: number }>(
+    `SELECT (SELECT COUNT(*) FROM lesson_topics WHERE lesson_id = $id)
+          + (SELECT COUNT(*) FROM lines WHERE lesson_id = $id)
+          + (SELECT COUNT(*) FROM memos WHERE lesson_id = $id)
+          + (SELECT COUNT(*) FROM recordings WHERE lesson_id = $id) AS n`,
+    { $id: id },
+  );
+  if (!r || r.n > 0) return false;
+  await db.runAsync('DELETE FROM lessons WHERE id = ?', id);
+  return true;
+}
+
 // ── レッスンのトピック ──
 
 async function nextTopicPos(db: SQLiteDatabase, lessonId: string) {
@@ -220,14 +377,69 @@ export async function deleteMemo(db: SQLiteDatabase, id: string) {
 
 // ── 録音 ──
 
+/**
+ * 録音を足す。r.date は「もとにする日」（録った日）で、ここで「録音の日付」の決まりに合わせて決め直す。
+ * レッスンに付く録音は、そのレッスンのフォルダに入れる（録音中にレッスンをほかのフォルダへ移したときのため）。
+ * 曲がそのフォルダにないときは、移す先の同じ名前の曲に付け替える
+ */
 export async function addRecording(db: SQLiteDatabase, r: Omit<Recording, 'id' | 'marks'> & { id?: string }): Promise<string> {
   const id = r.id ?? newId('r');
+  let { folderId, songId, date } = r;
+  if (r.lessonId) {
+    const l = await db.getFirstAsync<{ folder_id: string; date: string }>('SELECT folder_id, date FROM lessons WHERE id = ?', r.lessonId);
+    if (l) {
+      folderId = l.folder_id;
+      date = recDate(r.kind, date, l.date);
+      if (songId) songId = await songInFolder(db, songId, folderId);
+    }
+  }
   await db.runAsync(
     `INSERT INTO recordings (id, folder_id, kind, lesson_id, song_id, date, duration, note, file, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    id, r.folderId, r.kind, r.lessonId, r.songId, r.date, r.duration, r.note, r.file, Date.now(),
+    id, folderId, r.kind, r.lessonId, songId, date, r.duration, r.note, r.file, Date.now(),
   );
   return id;
+}
+
+/**
+ * 録音の日付（docs/requirements.md「録音の日付」）。base はもとにする日（録った日・ファイルの日付）
+ * - レッスン録音：レッスンの日付
+ * - レッスン後の個人練：もとにする日。レッスンの日付より前なら、レッスンの日付
+ * - レッスンと関係ない録音：もとにする日
+ */
+function recDate(kind: Recording['kind'], base: string, lessonDate: string | null): string {
+  if (!lessonDate) return base;
+  if (kind === 'lesson') return lessonDate;
+  return base < lessonDate ? lessonDate : base;
+}
+
+/** created_at（ミリ秒）を端末の日付 YYYY-MM-DD に */
+function ymdOf(ms: number) {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/**
+ * 個人練・曲の録音を直す（docs/requirements.md「録音を直す」）。曲（null は曲なし）・どのレッスンの後か（null は関係なし）・メモ。
+ * レッスンにも曲にも付かない録音はどこにも出ないので、呼ぶ側で止める。
+ * 「どのレッスンの後か」を変えたときだけ、日付をもとにする日から決め直す
+ */
+export async function updateRecording(db: SQLiteDatabase, id: string, v: { songId: string | null; lessonId: string | null; note: string }) {
+  const r = await db.getFirstAsync<{ lesson_id: string | null; date: string; created_at: number }>(
+    'SELECT lesson_id, date, created_at FROM recordings WHERE id = ?',
+    id,
+  );
+  if (!r) return;
+  let date = r.date;
+  if (r.lesson_id !== v.lessonId) {
+    const l = v.lessonId ? await db.getFirstAsync<{ date: string }>('SELECT date FROM lessons WHERE id = ?', v.lessonId) : null;
+    date = recDate(v.lessonId ? 'practice' : 'song', ymdOf(r.created_at), l?.date ?? null);
+  }
+  await db.runAsync(
+    'UPDATE recordings SET song_id = ?, lesson_id = ?, kind = ?, note = ?, date = ? WHERE id = ?',
+    v.songId, v.lessonId, v.lessonId ? 'practice' : 'song', v.note, date, id,
+  );
 }
 
 export async function setRecordingNote(db: SQLiteDatabase, id: string, note: string) {
