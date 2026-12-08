@@ -1,0 +1,261 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>色の案 4（紺とテラコッタを、色のイメージでレイアウトから作り直す）</title>
+<style>
+/* 色の案 3 の感想「たいして変わってない。もっとその色のイメージで変えていい。レイアウトへの影響も許容」から。
+   紺＝演奏会のプログラム。上を紺の帯にし、やることは番号付きの曲目のように、レッスンの流れは時間を左に並べた進行表に。
+   テラコッタ＝温かい手ざわり。色の違うタイルを並べ、先生に言われたことは吹き出しに。下のタブは浮いた丸い棒に。 */
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e6eb; color: #1c1c1e; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 18px 80px; }
+h1 { font-size: 24px; margin: 0 0 6px; }
+.lead { color: #48484a; font-size: 14px; line-height: 1.8; margin: 0; max-width: 92ch; }
+.theme { margin-top: 40px; }
+.theme > h2 { font-size: 20px; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+.theme > h2 i { width: 22px; height: 22px; border-radius: 7px; }
+.theme > .why { font-size: 13px; color: #48484a; line-height: 1.75; margin: 0 0 14px; max-width: 96ch; }
+.phones { display: flex; flex-wrap: wrap; gap: 26px; }
+.fr { width: 330px; }
+.fr > b { display: block; font-size: 15px; margin: 0 0 8px 4px; }
+.scr { position: relative; height: 690px; border-radius: 34px; border: 7px solid #111; overflow: hidden; display: flex; flex-direction: column; font-size: 14px; }
+.body { flex: 1; overflow: hidden; }
+.num { font-variant-numeric: tabular-nums; }
+.c-moz { background: linear-gradient(150deg, #e0a400, #9a6c00); }
+.c-kay { background: linear-gradient(150deg, #ff8a5c, #c4462a); }
+.c-sca { background: linear-gradient(150deg, #8f9bb3, #56627a); }
+.strip { display: flex; flex-direction: column; overflow: hidden; flex: none; }
+.strip i { display: block; }
+ul { margin: 0; padding: 0; list-style: none; }
+
+/* ───── 紺：演奏会のプログラム ───── */
+.nv .scr { background: #f7f4ee; color: #1d2433; }
+.nv .hero { background: #1f3357; color: #fff; padding: 0 20px 18px; }
+.nv .navr { height: 44px; display: flex; align-items: center; justify-content: space-between; color: #fff; font-size: 20px; }
+.nv .hero small { display: block; color: rgba(255,255,255,.6); letter-spacing: .14em; font-size: 11px; }
+.nv .hero h3 { font-size: 28px; font-weight: 700; letter-spacing: .08em; margin: 4px 0 0; }
+.nv .rule { width: 32px; height: 2px; background: #c9a24a; margin: 10px 0 14px; }
+.nv .stats { display: flex; border-top: 1px solid rgba(255,255,255,.16); padding-top: 12px; }
+.nv .stats > div { flex: 1; }
+.nv .stats > div + div { border-left: 1px solid rgba(255,255,255,.16); padding-left: 16px; }
+.nv .stats .k { font-size: 10px; letter-spacing: .14em; color: rgba(255,255,255,.6); }
+.nv .stats .v { font-family: Georgia, "Times New Roman", serif; font-size: 30px; line-height: 1.1; margin-top: 2px; }
+.nv .stats .v small { display: inline; font-family: inherit; font-size: 12px; letter-spacing: .04em; color: rgba(255,255,255,.7); margin-left: 3px; }
+.nv .gbtn { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; color: #e2bd62; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+.nv .gbtn .pp { width: 24px; height: 24px; border-radius: 50%; background: #c9a24a; color: #1f3357; display: flex; align-items: center; justify-content: center; }
+.nv .sec { padding: 16px 20px 2px; }
+.nv .sec h4 { font-size: 11px; letter-spacing: .2em; color: #7b8190; margin: 0 0 4px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; }
+.nv .sec h4 em { font-style: normal; letter-spacing: .04em; color: #a98431; font-size: 11px; }
+.nv .prog li { display: flex; gap: 12px; padding: 9px 0; border-bottom: 1px solid #e2dccf; font-size: 15px; font-weight: 600; line-height: 1.5; }
+.nv .prog .no { font-family: Georgia, serif; font-style: italic; color: #b48d38; font-size: 19px; width: 18px; flex: none; line-height: 1.2; }
+.nv .song { font-size: 12px; font-weight: 700; color: #1f3357; letter-spacing: .04em; margin: 10px 0 2px; }
+.nv .said li { font-size: 14px; line-height: 1.55; padding: 4px 0 4px 12px; position: relative; }
+.nv .said li::before { content: ""; position: absolute; left: 0; top: 13px; width: 5px; height: 1px; background: #b48d38; }
+.nv .dock { position: absolute; left: 16px; right: 16px; bottom: 74px; height: 48px; border-radius: 10px; background: #1f3357; color: #fff; font-weight: 600; letter-spacing: .1em; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.nv .dock::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #e2bd62; }
+.nv .tabs { flex: none; display: flex; justify-content: space-around; padding: 8px 0 16px; font-size: 10px; letter-spacing: .06em; background: #f7f4ee; border-top: 1px solid #e2dccf; }
+.nv .tabs span { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #9da2ad; }
+.nv .tabs span::before { content: ""; width: 20px; height: 18px; border-radius: 5px; background: currentColor; opacity: .5; }
+.nv .tabs .on { color: #1f3357; }
+.nv .tabs .on::before { opacity: 1; }
+/* 紺のレッスンページ */
+.nv .cv { display: flex; gap: 14px; align-items: center; }
+.nv .cv .strip { width: 76px; height: 76px; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,.2); }
+.nv .cv h3 { font-size: 22px; letter-spacing: .04em; margin: 2px 0 2px; }
+.nv .cv span { font-size: 11px; color: rgba(255,255,255,.6); letter-spacing: .06em; }
+.nv .playrow { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.nv .playrow .pp { width: 42px; height: 42px; border-radius: 50%; background: #c9a24a; color: #1f3357; display: flex; align-items: center; justify-content: center; flex: none; }
+.nv .playrow .bar { flex: 1; }
+.nv .playrow .bar div { display: flex; gap: 2px; height: 4px; border-radius: 2px; overflow: hidden; }
+.nv .playrow .bar div i { display: block; height: 100%; }
+.nv .playrow .bar small { margin-top: 6px; letter-spacing: .06em; }
+.nv .flow { margin-top: 2px; }
+.nv .flow .ch { display: grid; grid-template-columns: 50px 1fr; padding: 12px 0 4px; border-top: 1px solid #e2dccf; }
+.nv .flow .ch:first-child { border-top: none; }
+.nv .flow .ch .t { font-family: Georgia, serif; color: #b48d38; font-size: 15px; }
+.nv .flow .ch b { font-size: 15px; letter-spacing: .02em; display: flex; align-items: center; gap: 7px; }
+.nv .flow .ch b i { width: 3px; height: 14px; border-radius: 2px; flex: none; }
+.nv .flow .it { display: grid; grid-template-columns: 50px 1fr; padding: 5px 0; font-size: 14px; line-height: 1.5; }
+.nv .flow .it .t { font-size: 11px; color: #7b8190; display: flex; align-items: center; gap: 3px; padding-top: 3px; font-variant-numeric: tabular-nums; }
+.nv .flow .it .t svg { color: #b48d38; }
+
+/* ───── テラコッタ：温かい手ざわり ───── */
+.tc .scr { background: #fbefe7; color: #3a2620; }
+.tc .ttl { padding: 18px 20px 10px; display: flex; justify-content: space-between; align-items: flex-end; }
+.tc .ttl small { display: block; color: #a0857a; font-size: 12px; font-weight: 700; }
+.tc .ttl b { font-size: 30px; font-weight: 900; line-height: 1.15; }
+.tc .ttl i { font-style: normal; color: #d9603b; font-size: 20px; padding-bottom: 6px; }
+.tc .bento { padding: 0 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tc .tile { border-radius: 28px; padding: 16px; }
+.tc .w2 { grid-column: span 2; }
+.tc .lab { display: inline-block; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; }
+.tc .hw { background: #d9603b; color: #fff; box-shadow: 0 10px 22px rgba(217,96,59,.28); }
+.tc .hw .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.tc .hw .lab { background: rgba(255,255,255,.22); }
+.tc .hw .top em { font-style: normal; font-size: 12px; font-weight: 700; opacity: .85; }
+.tc .hw li { position: relative; padding: 5px 0 5px 18px; font-size: 16px; font-weight: 800; line-height: 1.45; }
+.tc .hw li::before { content: ""; position: absolute; left: 2px; top: 12px; width: 8px; height: 8px; border-radius: 4px; background: #fff; }
+.tc .peach { background: #fddccc; }
+.tc .sand { background: #f6e6cf; }
+.tc .k { font-size: 12px; font-weight: 800; color: #8c5a45; }
+.tc .huge { font-size: 46px; font-weight: 900; color: #c4502d; line-height: 1; margin: 6px 0 8px; }
+.tc .huge small { font-size: 14px; color: #8c5a45; margin-left: 2px; }
+.tc .pr { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; color: #8c5a45; }
+.tc .pp { width: 38px; height: 38px; border-radius: 50%; background: #d9603b; color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 5px 12px rgba(217,96,59,.4); flex: none; }
+.tc .days { display: flex; justify-content: space-between; }
+.tc .days span { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9px; font-weight: 700; color: #a88a6a; }
+.tc .days span::before { content: ""; width: 14px; height: 14px; border-radius: 7px; background: #ead5b8; }
+.tc .days span.on::before { background: #d9603b; }
+.tc .notes { background: #fff; }
+.tc .notes .lab { background: #fde3d6; color: #b04727; margin-bottom: 8px; }
+.tc .bub { background: #fff1e9; border-radius: 18px 18px 18px 6px; padding: 8px 12px; font-size: 14px; line-height: 1.5; margin-top: 6px; }
+.tc .bub small { display: block; font-size: 11px; font-weight: 800; color: #b07a63; }
+.tc .dock { position: absolute; left: 50%; transform: translateX(-50%); bottom: 92px; height: 52px; padding: 0 26px; border-radius: 999px; background: #d9603b; color: #fff; font-weight: 900; font-size: 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 10px 24px rgba(217,96,59,.45); white-space: nowrap; }
+.tc .dock::before { content: ""; width: 12px; height: 12px; border-radius: 6px; background: #fff; }
+.tc .tabs { position: absolute; left: 14px; right: 14px; bottom: 16px; height: 62px; border-radius: 26px; background: #fff; box-shadow: 0 8px 24px rgba(120,60,30,.14); display: flex; justify-content: space-around; align-items: center; font-size: 10px; font-weight: 700; }
+.tc .tabs span { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #c2aaa0; }
+.tc .tabs span::before { content: ""; width: 20px; height: 18px; border-radius: 7px; background: currentColor; opacity: .5; }
+.tc .tabs .on { color: #d9603b; }
+.tc .tabs .on::before { opacity: 1; }
+.tc .scr.home::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(rgba(251,239,231,0), #fbefe7 70%); pointer-events: none; }
+.tc .dock, .tc .tabs { z-index: 1; }
+/* テラコッタのレッスンページ */
+.tc .navr { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; color: #d9603b; font-size: 20px; flex: none; }
+.tc .lhead { margin: 0 12px 12px; border-radius: 30px; background: #d9603b; color: #fff; padding: 16px; box-shadow: 0 10px 22px rgba(217,96,59,.28); }
+.tc .lhead .row { display: flex; gap: 14px; align-items: center; }
+.tc .lhead .strip { width: 72px; height: 72px; border-radius: 20px; box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
+.tc .lhead h3 { font-size: 22px; font-weight: 900; margin: 0; }
+.tc .lhead span { font-size: 12px; opacity: .85; font-weight: 700; }
+.tc .bigplay { margin-top: 14px; height: 46px; border-radius: 999px; background: #fff; color: #c4502d; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 900; font-size: 15px; }
+.tc .todo { margin: 0 12px 12px; border-radius: 26px; background: #fddccc; padding: 14px 16px; }
+.tc .todo .lab { background: #d9603b; color: #fff; margin-bottom: 4px; }
+.tc .todo li { position: relative; padding: 5px 0 5px 18px; font-size: 15px; font-weight: 800; line-height: 1.45; }
+.tc .todo li::before { content: ""; position: absolute; left: 2px; top: 12px; width: 8px; height: 8px; border-radius: 4px; background: #d9603b; }
+.tc .chc { margin: 0 12px 10px; border-radius: 26px; background: #fff; padding: 12px 14px; }
+.tc .chc .hd { display: flex; align-items: center; gap: 8px; }
+.tc .chc .hd i { width: 14px; height: 14px; border-radius: 7px; flex: none; }
+.tc .chc .hd b { font-size: 15px; font-weight: 900; flex: 1; min-width: 0; }
+.tc .chc .hd span { font-size: 11px; font-weight: 700; color: #a0857a; font-variant-numeric: tabular-nums; }
+.tc .chc .bub { display: flex; gap: 8px; align-items: flex-start; }
+.tc .tm { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 3px; background: #d9603b; color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 1px; }
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="play" viewBox="4 3.5 17 17"><path d="M8 6.2v11.6a1.2 1.2 0 0 0 1.8 1.03l9.4-5.8a1.2 1.2 0 0 0 0-2.06l-9.4-5.8A1.2 1.2 0 0 0 8 6.2z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <h1>色の案 4：紺とテラコッタ（色のイメージでレイアウトから）</h1>
+  <p class="lead">
+    色の案 3 は色と細かいところを変えただけで、違いが小さかったので、色のイメージに合わせて並べ方から作り直しました。載せている内容（やること・前のレッスン・個人練・先生に言われたこと・チャプター）は同じです。
+    ジャケットやチャプターの印の色は曲ごとの色です。
+  </p>
+
+  <!-- ───────── 紺 ───────── -->
+  <div class="theme nv">
+    <h2><i style="background:#1f3357"></i>紺：演奏会のプログラム</h2>
+    <p class="why">
+      上を紺の帯にして、日付・楽器名と「前のレッスン」「今週の個人練」の数字をまとめて載せる（カードをやめて、線で区切る）。やることは番号付きの曲目のように並べ、数字は金色の斜体。
+      レッスンページは、チャプターを演奏会の進行表のように、左に時間・右に中身の2列で並べる。学んだことも同じ列にそろえ、時間がある行だけ押すと流れる。
+    </p>
+    <div class="phones">
+      <div class="fr"><b>ホーム</b>
+        <div class="scr"><div class="body">
+          <div class="hero" style="padding-top:18px">
+            <small>12月6日（日）</small>
+            <h3>バイオリン</h3>
+            <div class="rule"></div>
+            <div class="stats">
+              <div><div class="k">前のレッスン</div><div class="v">2<small>日前</small></div>
+                <span class="gbtn"><span class="pp"><svg width="11" height="11"><use href="#play"/></svg></span><span class="num">45:00</span></span></div>
+              <div><div class="k">今週の個人練</div><div class="v">2<small>回</small></div></div>
+            </div>
+          </div>
+          <div class="sec"><h4>やること <em>12/4（金）のレッスン ›</em></h4>
+            <ul class="prog">
+              <li><span class="no">1</span>モーツァルト 1楽章 提示部を通して弾けるように</li>
+              <li><span class="no">2</span>カイザー8番 ♩=80 でスタッカート</li>
+              <li style="border-bottom:none"><span class="no">3</span>3オクターブの音階 ト長調</li>
+            </ul></div>
+          <div class="sec"><h4>先生に言われたこと</h4>
+            <div class="song">モーツァルト 協奏曲第3番 1楽章</div>
+            <ul class="said"><li>最初のトゥッティ明けは弓を元から。たっぷり</li><li>16分の速いところは弓を少なく、弦の近くで</li></ul>
+          </div>
+        </div><div class="dock">個人練を録音</div><div class="tabs"><span class="on">ホーム</span><span>レッスン</span><span>曲</span><span>タイムライン</span></div></div>
+      </div>
+
+      <div class="fr"><b>レッスンページ</b>
+        <div class="scr"><div class="body">
+          <div class="hero">
+            <div class="navr">‹ <span>•••</span></div>
+            <div class="cv"><div class="strip"><i class="c-sca" style="flex:1.2"></i><i class="c-moz" style="flex:3"></i><i class="c-kay" style="flex:1.6"></i><i style="flex:.8;background:#c7c7cc"></i></div>
+              <div><span>バイオリン</span><h3>12/4 のレッスン</h3><span>金曜日 · 45分 · トピック 3つ</span></div></div>
+            <div class="playrow"><span class="pp"><svg width="17" height="17"><use href="#play"/></svg></span>
+              <div class="bar"><div><i class="c-sca" style="flex:1.2"></i><i class="c-moz" style="flex:3"></i><i class="c-kay" style="flex:1.6"></i><i style="flex:.8;background:rgba(255,255,255,.3)"></i></div><small>再生 · 残り 26分</small></div></div>
+          </div>
+          <div class="sec"><h4>やること</h4>
+            <ul class="prog">
+              <li><span class="no">1</span>モーツァルト 1楽章 提示部を通して弾けるように</li>
+              <li style="border-bottom:none"><span class="no">2</span>カイザー8番 ♩=80 でスタッカート</li>
+            </ul></div>
+          <div class="sec"><h4>レッスンの流れ</h4>
+            <div class="flow">
+              <div class="ch"><span class="t">0:00</span><b><i class="c-sca"></i>音階</b></div>
+              <div class="it"><span class="t"><svg width="8" height="8"><use href="#play"/></svg>1:35</span><span>上で弓を返す前に減速しない</span></div>
+              <div class="ch"><span class="t">6:50</span><b><i class="c-moz"></i>モーツァルト 協奏曲第3番</b></div>
+              <div class="it"><span class="t"><svg width="8" height="8"><use href="#play"/></svg>6:50</span><span>最初のトゥッティ明けは弓を元から。たっぷり</span></div>
+              <div class="it"><span class="t"><svg width="8" height="8"><use href="#play"/></svg>13:00</span><span>16分の速いところは弓を少なく、弦の近くで</span></div>
+              <div class="it"><span class="t"></span><span>提示部の最後はテンポを落とさない</span></div>
+            </div></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────── テラコッタ ───────── -->
+  <div class="theme tc">
+    <h2><i style="background:#d9603b"></i>テラコッタ：温かい手ざわり</h2>
+    <p class="why">
+      色の違うタイル（テラコッタ・桃色・砂色・白）を並べる。やることはいちばん大きい色のタイル。前のレッスンの「2日前」は大きな数字、今週の個人練は曜日の丸で、練習した日に色が付く。
+      先生に言われたことは吹き出しに。下のタブは浮いた丸い棒にし、録音ボタンはその上に浮かせる。
+      レッスンページは、上に大きな色のカード（ジャケット・タイトル・大きな再生ボタン）、学んだことは吹き出しに時間の札を付ける。
+    </p>
+    <div class="phones">
+      <div class="fr"><b>ホーム</b>
+        <div class="scr home"><div class="body">
+          <div class="ttl"><div><small>12月6日（日）</small><b>バイオリン</b></div><i>•••</i></div>
+          <div class="bento">
+            <div class="tile hw w2"><div class="top"><span class="lab">やること</span><em>12/4（金）のレッスン ›</em></div>
+              <ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li><li>3オクターブの音階 ト長調</li></ul></div>
+            <div class="tile peach"><div class="k">前のレッスン</div><div class="huge">2<small>日前</small></div>
+              <div class="pr"><span class="pp"><svg width="15" height="15"><use href="#play"/></svg></span><span class="num">45:00</span></div></div>
+            <div class="tile sand"><div class="k">今週の個人練</div><div class="huge">2<small>回</small></div>
+              <div class="days"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="on">土</span><span class="on">日</span></div></div>
+            <div class="tile notes w2"><span class="lab">先生に言われたこと</span>
+              <div class="bub"><small>モーツァルト 協奏曲第3番</small>最初のトゥッティ明けは弓を元から。たっぷり</div>
+              <div class="bub"><small>カイザー 8番</small>スタッカートは弓を止めてから次へ</div></div>
+          </div>
+        </div><div class="dock">個人練を録音</div><div class="tabs"><span class="on">ホーム</span><span>レッスン</span><span>曲</span><span>タイムライン</span></div></div>
+      </div>
+
+      <div class="fr"><b>レッスンページ</b>
+        <div class="scr"><div class="navr">‹ <span>•••</span></div><div class="body">
+          <div class="lhead">
+            <div class="row"><div class="strip"><i class="c-sca" style="flex:1.2"></i><i class="c-moz" style="flex:3"></i><i class="c-kay" style="flex:1.6"></i><i style="flex:.8;background:#e8d9d2"></i></div>
+              <div><span>金曜日 · 2日前</span><h3>12/4 のレッスン</h3><span>45分 · トピック 3つ</span></div></div>
+            <div class="bigplay"><svg width="15" height="15"><use href="#play"/></svg>再生 · 残り 26分</div>
+          </div>
+          <div class="todo"><span class="lab">やること</span>
+            <ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li></ul></div>
+          <div class="chc"><div class="hd"><i class="c-sca"></i><b>音階</b><span>0:00〜</span></div>
+            <div class="bub">上で弓を返す前に減速しない<span class="tm"><svg width="7" height="7"><use href="#play"/></svg>1:35</span></div></div>
+          <div class="chc"><div class="hd"><i class="c-moz"></i><b>モーツァルト 協奏曲第3番</b><span>6:50〜</span></div>
+            <div class="bub">最初のトゥッティ明けは弓を元から。たっぷり<span class="tm"><svg width="7" height="7"><use href="#play"/></svg>6:50</span></div>
+            <div class="bub">16分の速いところは弓を少なく、弦の近くで<span class="tm"><svg width="7" height="7"><use href="#play"/></svg>13:00</span></div></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</div>
