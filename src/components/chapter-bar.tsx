@@ -6,6 +6,7 @@ import type { Segment } from '@/lib/chapters';
 
 const KNOB = 14;
 const TRACK = 24;
+const PIN = 11;
 
 // 録音の進み具合の帯。レッスン録音ならトピックごとの区間（チャプター）に分け、区間の下にトピック名を出す。
 // 丸をつまんで（または帯を押して）動かすと、その位置へ飛ぶ。
@@ -18,6 +19,7 @@ export function ChapterBar({
   label,
   marks = [],
   dark,
+  colorOf,
   onSeek,
   onScrub,
 }: {
@@ -29,6 +31,8 @@ export function ChapterBar({
   /** しおりの位置（秒）。帯の上に小さな印を打つ */
   marks?: number[];
   dark?: boolean;
+  /** 区間をトピックの色で塗る（レッスンページ）。しおりは白い丸に、乗っている区間の色の縁 */
+  colorOf?: (topicKey: string | null) => string;
   onSeek: (t: number) => void;
   /** 動かしている間の位置（離したら null）。時間の表示を一緒に動かすため */
   onScrub?: (t: number | null) => void;
@@ -69,13 +73,18 @@ export function ChapterBar({
             const played = Math.min(1, Math.max(0, (shown - g.from) / (g.to - g.from)));
             return (
               <View key={i} style={[styles.seg, { flex: (g.to - g.from) / dur, backgroundColor: t.rest }]}>
-                <View style={[styles.fill, { width: `${played * 100}%` }]} />
+                {colorOf && <View style={[StyleSheet.absoluteFill, { backgroundColor: colorOf(g.topicKey), opacity: 0.3 }]} />}
+                <View style={[styles.fill, { width: `${played * 100}%` }, colorOf && { backgroundColor: colorOf(g.topicKey) }]} />
               </View>
             );
           })}
         </View>
         {w > 0 &&
-          marks.map((m, i) => <View key={i} pointerEvents="none" style={[styles.mark, { left: (m / dur) * w - 1, backgroundColor: t.mark }]} />)}
+          marks.map((m, i) => {
+            if (!colorOf) return <View key={i} pointerEvents="none" style={[styles.mark, { left: (m / dur) * w - 1, backgroundColor: t.mark }]} />;
+            const g = segs.find((x) => m >= x.from && m < x.to) ?? segs[segs.length - 1];
+            return <View key={i} pointerEvents="none" style={[styles.pin, { left: (m / dur) * w - PIN / 2, borderColor: colorOf(g?.topicKey ?? null) }]} />;
+          })}
         {w > 0 && <View pointerEvents="none" style={[styles.knob, { left: pct * w - KNOB / 2, borderColor: t.knobBorder }, drag != null && styles.knobOn]} />}
       </View>
       {label && (
@@ -94,7 +103,7 @@ export function ChapterBar({
   );
 }
 
-const lightTheme = { rest: '#e6dfc8', mark: '#c9bf9f', knobBorder: '#fff', label: C.muted, labelOn: C.accentDark };
+const lightTheme = { rest: '#dfe3ea', mark: '#b8bfca', knobBorder: '#fff', label: C.muted, labelOn: C.accentDark };
 const darkTheme = { rest: '#48484a', mark: '#8e8e93', knobBorder: '#1c1c1e', label: '#8e8e93', labelOn: '#fff' };
 
 const styles = StyleSheet.create({
@@ -103,6 +112,7 @@ const styles = StyleSheet.create({
   seg: { borderRadius: 3, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: C.accent },
   mark: { position: 'absolute', top: TRACK / 2 - 7, width: 2, height: 4, borderRadius: 1 },
+  pin: { position: 'absolute', top: (TRACK - PIN) / 2, width: PIN, height: PIN, borderRadius: PIN / 2, backgroundColor: '#fff', borderWidth: 2.5 },
   knob: { position: 'absolute', top: (TRACK - KNOB) / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: C.accent, borderWidth: 2 },
   knobOn: { transform: [{ scale: 1.35 }] },
   label: { fontSize: 11, paddingRight: 4 },

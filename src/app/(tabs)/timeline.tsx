@@ -170,15 +170,15 @@ export default function TimelineScreen() {
       <FolderHeader />
       <View style={styles.filters}>
         <Pressable onPress={() => setSheet('song')} style={[styles.chip, song && styles.chipOn]} accessibilityLabel="曲で絞る">
-          {song && <Icon name="note" size={11} color="#6b5200" />}
+          {song && <Icon name="note" size={11} color={C.accent} />}
           <Text style={[styles.chipText, song && styles.chipTextOn]} numberOfLines={1}>
             {song ? song.title : 'すべての曲'}
           </Text>
-          <Icon name="down" size={11} color={song ? '#6b5200' : C.muted} />
+          <Icon name="down" size={11} color={song ? C.accent : C.muted} />
         </Pressable>
         <Pressable onPress={() => setSheet('period')} style={[styles.chip, period !== 'all' && styles.chipOn]} accessibilityLabel="期間で絞る">
           <Text style={[styles.chipText, period !== 'all' && styles.chipTextOn]}>{PERIOD[period]}</Text>
-          <Icon name="down" size={11} color={period !== 'all' ? '#6b5200' : C.muted} />
+          <Icon name="down" size={11} color={period !== 'all' ? C.accent : C.muted} />
         </Pressable>
       </View>
       <ScrollView ref={scroll} contentContainerStyle={styles.log}>
@@ -222,9 +222,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.line,
   },
-  chipOn: { backgroundColor: '#fff3c4', borderColor: '#f0d77a' },
+  chipOn: { backgroundColor: '#e6ecf5', borderColor: '#c3cee0' },
   chipText: { fontSize: 13, fontWeight: '600', color: C.fg, flexShrink: 1 },
-  chipTextOn: { color: '#6b5200' },
+  chipTextOn: { color: C.accent },
   log: { paddingHorizontal: 14, paddingTop: 6, paddingBottom: 20, gap: 6 },
   div: { alignSelf: 'center', fontSize: 12, color: C.muted, marginTop: 10, marginBottom: 2 },
   lmark: {
@@ -244,8 +244,8 @@ const styles = StyleSheet.create({
   lb: { backgroundColor: C.card, paddingVertical: 9, paddingHorizontal: 13, borderRadius: 18, borderBottomLeftRadius: 6 },
   bubbleText: { fontSize: 15, lineHeight: 22, color: C.fg },
   at: { fontSize: 12, fontWeight: '600', color: C.accent },
-  rb: { alignSelf: 'flex-end', maxWidth: '80%', backgroundColor: '#fff3c4', paddingVertical: 9, paddingHorizontal: 13, borderRadius: 18, borderBottomRightRadius: 6 },
-  where: { fontSize: 11, color: '#8a6500', marginBottom: 1 },
+  rb: { alignSelf: 'flex-end', maxWidth: '80%', backgroundColor: '#e6ecf5', paddingVertical: 9, paddingHorizontal: 13, borderRadius: 18, borderBottomRightRadius: 6 },
+  where: { fontSize: 11, color: '#56657f', marginBottom: 1 },
   rrec: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: C.card, paddingVertical: 8, paddingLeft: 8, paddingRight: 12, borderRadius: 18, borderBottomRightRadius: 6, gap: 4 },
   recLabel: { fontSize: 11, color: C.muted, paddingLeft: 4 },
   recNote: { fontSize: 14, color: C.fg, paddingLeft: 4 },

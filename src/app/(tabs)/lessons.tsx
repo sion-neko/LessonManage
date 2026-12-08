@@ -7,6 +7,7 @@ import { Blank, PlusButton } from '@/components/ui';
 import { C } from '@/constants/colors';
 import type { AppData, Lesson } from '@/data/types';
 import { isHoliday } from '@/lib/holidays';
+import { colorOf, topicColors } from '@/lib/topic-color';
 import { lessonsOf, topicLabel, useLoadedState } from '@/state/app-state';
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
@@ -72,11 +73,13 @@ export default function LessonsScreen() {
 // - どのカードも2行分の高さにそろえる（トピックの数で高さが変わると、一覧ががたつくため）
 // - 録音の長さなどは出さない（一覧で探す手がかりは日付とトピック。録音はページを開けば分かる）
 function LessonCard({ data, lesson, onPress }: { data: AppData; lesson: Lesson; onPress: () => void }) {
-  const topics = lesson.topics.map((t) => topicLabel(data, t));
+  // トピックの色（レッスンページと同じ色）の小さな四角を、名前の前に
+  const colors = topicColors(lesson.topics);
+  const topics = lesson.topics.map((t) => ({ label: topicLabel(data, t), color: colorOf(colors, t.key) }));
   const shown = topics.slice(0, 2);
   const rest = topics.length - shown.length;
   const d = parse(lesson.date);
-  // 曜日の色：土曜は青、日曜・祝日は赤、平日は金色。祝日は「火・祝」のように書き添える
+  // 曜日の色：土曜は青、日曜・祝日は赤、平日は紺。祝日は「火・祝」のように書き添える
   const holiday = isHoliday(d);
   const weekColor = d.getDay() === 0 || holiday ? C.sunday : d.getDay() === 6 ? C.saturday : C.accent;
   return (
@@ -92,9 +95,9 @@ function LessonCard({ data, lesson, onPress }: { data: AppData; lesson: Lesson; 
         {shown.length === 0 && <Text style={[card.topic, { color: C.muted }]}>トピックなし</Text>}
         {shown.map((t, i) => (
           <View key={i} style={card.row}>
-            <View style={card.dot} />
+            <View style={[card.dot, { backgroundColor: t.color }]} />
             <Text style={card.topic} numberOfLines={1}>
-              {t}
+              {t.label}
             </Text>
             {i === shown.length - 1 && rest > 0 && <Text style={card.rest}>ほか{rest}つ</Text>}
           </View>
@@ -110,7 +113,7 @@ const card = StyleSheet.create({
   day: { fontSize: 26, fontWeight: '700', color: C.fg, lineHeight: 30 },
   body: { flex: 1, minWidth: 0, minHeight: 52, justifyContent: 'center', gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.bullet },
+  dot: { width: 8, height: 8, borderRadius: 2.5 },
   // 太くするとどの行も主張が強すぎるので、ふつうの太さに。日にちの札より一段控えめな黒
   topic: { flexShrink: 1, fontSize: 16, lineHeight: 24, color: '#3a3a3c' },
   rest: { fontSize: 13, color: C.muted },

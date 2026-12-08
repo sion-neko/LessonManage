@@ -15,14 +15,15 @@ import * as repo from '@/db/repo';
 import type { Recording } from '@/data/types';
 import { deleteRecordingFiles } from '@/lib/audio-files';
 import { chapterAt, chapterSegments } from '@/lib/chapters';
+import { colorOf, topicColors } from '@/lib/topic-color';
 import { topicLabel, useLoadedState } from '@/state/app-state';
 import { recSub, recTitle, usePlayer } from '@/state/player';
 import { fmtDur } from '@/state/recorder';
 
 /** 再生画面の地の色。Podcast のように画面ぜんぶを同じ淡い色にする */
-export const PLAYER_BG = '#f3efe6';
+export const PLAYER_BG = '#eef1f5';
 const RATES = [0.5, 0.75, 1, 1.25, 1.5];
-const BTN_EDGE = '#e2d9c4';
+const BTN_EDGE = '#d5dbe4';
 
 // 再生画面の中身（design/prototypes/chapter-variants.html で決めた形）。どの録音でも同じ画面で、違うのはチャプターの有無だけ（レッスン録音にだけある）。
 // 上から：白いカード（しおりとチャプターの切り替わりを歌詞のように流す）／日付・速さ・削除／トピックの選択肢と区切りを消す／帯／再生の操作／しおり・区切る・一覧
@@ -67,6 +68,9 @@ function PlayerBody({
   const [listOpen, setListOpen] = useState(false);
   const rateRef = useRef<ComponentRef<typeof Pressable>>(null);
 
+  // トピックの色（レッスン録音だけ。レッスンページと同じ色）
+  const colors = lesson ? topicColors(lesson.topics) : null;
+  const tint = (key: string | null) => (colors ? colorOf(colors, key) : undefined);
   const label = (key: string | null) => {
     const tp = lesson?.topics.find((x) => x.key === key);
     return tp ? topicLabel(data, tp) : 'トピックなし';
@@ -149,6 +153,7 @@ function PlayerBody({
             segIndex={segIndex}
             tag={lesson ? label(seg.topicKey) : recSub(data, rec, pos)}
             tagNone={!!lesson && seg.topicKey == null}
+            tagColor={tint(seg.topicKey)}
             range={lesson ? `${fmtDur(seg.from)}〜${fmtDur(seg.to)}` : ''}
             label={label}
             onSeek={(t) => p.seek(t)}
@@ -195,7 +200,7 @@ function PlayerBody({
           )}
 
           <View style={{ marginTop: 6 }}>
-            <SegBar segs={segs} dur={dur} pos={pos} cur={segIndex} onScrub={setScrub} onSeek={(t) => p.seek(t)} />
+            <SegBar segs={segs} colors={lesson ? segs.map((g) => tint(g.topicKey) as string) : undefined} dur={dur} pos={pos} cur={segIndex} onScrub={setScrub} onSeek={(t) => p.seek(t)} />
           </View>
           <View style={styles.ends}>
             <Text style={styles.endText}>{fmtDur(pos)}</Text>
@@ -221,7 +226,7 @@ function PlayerBody({
           </Pressable>
           {lesson && (
             <Pressable onPress={nextChapter} hitSlop={8} disabled={segIndex + 1 >= segs.length} accessibilityLabel="次の区切りへ">
-              <SkipEnd dir="next" color={segIndex + 1 >= segs.length ? '#c7c1b4' : C.fg} />
+              <SkipEnd dir="next" color={segIndex + 1 >= segs.length ? '#b8bfca' : C.fg} />
             </Pressable>
           )}
         </View>
@@ -292,6 +297,7 @@ function PlayerBody({
             <View key={gi}>
               {lesson && (
                 <View style={styles.chHead}>
+                  <View style={[styles.sq, { backgroundColor: tint(g.topicKey) }]} />
                   <Text style={styles.chAt}>{fmtDur(g.from)}〜</Text>
                   <Text style={[styles.chName, g.topicKey == null && { color: C.muted }]} numberOfLines={1}>
                     {label(g.topicKey)}
@@ -384,9 +390,10 @@ function SkipEnd({ dir, color }: { dir: 'prev' | 'next'; color: string }) {
   );
 }
 
-// 帯：チャプターごとの区間。流したところは濃く、今の区間は金の枠で囲む。押した位置・指でなぞった位置へ飛ぶ（離したときに飛ぶ）
+// 帯：チャプターごとの区間。流したところは濃く、今の区間は紺の枠で囲む。押した位置・指でなぞった位置へ飛ぶ（離したときに飛ぶ）
 function SegBar({
   segs,
+  colors,
   dur,
   pos,
   cur,
@@ -394,6 +401,8 @@ function SegBar({
   onSeek,
 }: {
   segs: { from: number; to: number }[];
+  /** 区間ごとのトピックの色（レッスン録音） */
+  colors?: string[];
   dur: number;
   pos: number;
   cur: number;
@@ -421,7 +430,8 @@ function SegBar({
         {segs.map((g, i) => (
           <View key={i} style={[styles.segBox, { flex: Math.max(g.to - g.from, 1) }, i === cur && styles.segSel]}>
             <View style={styles.seg}>
-              <View style={[styles.segFill, { width: `${Math.min(100, Math.max(0, ((pos - g.from) / Math.max(g.to - g.from, 1)) * 100))}%` }]} />
+              {colors && <View style={[StyleSheet.absoluteFill, { backgroundColor: colors[i], opacity: 0.3 }]} />}
+              <View style={[styles.segFill, colors && { backgroundColor: colors[i] }, { width: `${Math.min(100, Math.max(0, ((pos - g.from) / Math.max(g.to - g.from, 1)) * 100))}%` }]} />
             </View>
           </View>
         ))}
@@ -451,6 +461,7 @@ function MarkCard({
   segIndex,
   tag,
   tagNone,
+  tagColor,
   range,
   label,
   onSeek,
@@ -460,6 +471,8 @@ function MarkCard({
   segIndex: number;
   tag: string;
   tagNone: boolean;
+  /** トピックの色の小さな四角（レッスン録音） */
+  tagColor?: string;
   range: string;
   label: (k: string | null) => string;
   onSeek: (t: number) => void;
@@ -502,6 +515,7 @@ function MarkCard({
     <View style={styles.card}>
       <View style={styles.cardHead}>
         <View style={[styles.tag, tagNone && styles.tagNone]}>
+          {tagColor && <View style={[styles.sq, { backgroundColor: tagColor }]} />}
           <Text style={[styles.tagText, tagNone && styles.tagTextNone]} numberOfLines={1}>
             {tag}
           </Text>
@@ -525,7 +539,7 @@ function MarkCard({
             if (it.kind === 'chap') {
               const st = it.i === segIndex ? 'cur' : it.i < segIndex ? 'gone' : 'next';
               const none = it.topicKey == null;
-              const color = st === 'cur' ? (none ? C.muted : C.accentDark) : st === 'next' ? (none ? '#c7c7cc' : '#cdb985') : none ? '#c7c7cc' : C.accentDark;
+              const color = st === 'cur' ? (none ? C.muted : C.accentDark) : st === 'next' ? (none ? '#c7c7cc' : '#9aa6bb') : none ? '#c7c7cc' : C.accentDark;
               return (
                 <Pressable key={it.key} onLayout={onLayout} onPress={() => onSeek(it.at)} style={[styles.chap, st === 'gone' && { opacity: 0.45 }]}>
                   <View style={styles.chapLine} />
@@ -570,7 +584,7 @@ function Fade({ edge }: { edge: 'top' | 'bottom' }) {
   );
 }
 
-// 帯のすぐ上の、今のチャプターのトピックの選択肢（文字だけ。選んでいるものは黒の太字と金の点）。右に「区切りを消す」
+// 帯のすぐ上の、今のチャプターのトピックの選択肢（文字だけ。選んでいるものは黒の太字と紺の点）。右に「区切りを消す」
 function TopicChoices({
   keys,
   current,
@@ -640,7 +654,7 @@ function TopicChoices({
 }
 
 const styles = StyleSheet.create({
-  grip: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: '#cfc9bc', marginTop: 6 },
+  grip: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: '#c3c8d0', marginTop: 6 },
 
   card: {
     flex: 1,
@@ -650,27 +664,28 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 18,
     overflow: 'hidden',
-    shadowColor: '#503c14',
+    shadowColor: '#1e2d4a',
     shadowOpacity: 0.1,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
     elevation: 3,
   },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
-  tag: { flexShrink: 1, backgroundColor: '#f5e7bf', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 5 },
-  tagNone: { backgroundColor: '#ecebe8' },
-  tagText: { fontSize: 14, fontWeight: '700', color: '#7a5a00' },
+  sq: { width: 9, height: 9, borderRadius: 3 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, backgroundColor: '#e6ecf5', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 5 },
+  tagNone: { backgroundColor: '#e8ebf0' },
+  tagText: { fontSize: 14, fontWeight: '700', color: C.accent },
   tagTextNone: { color: '#636366' },
   range: { fontSize: 11, color: C.muted, fontVariant: ['tabular-nums'] },
   cardEmpty: { fontSize: 15, color: C.muted },
   fade: { position: 'absolute', left: 0, right: 0, height: '25%' },
   chap: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-  chapLine: { flex: 1, height: 1, backgroundColor: '#e6dfcf' },
+  chapLine: { flex: 1, height: 1, backgroundColor: '#dfe3ea' },
   chapName: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, maxWidth: '60%' },
   chapAt: { fontSize: 10, color: C.muted, fontVariant: ['tabular-nums'] },
   rowAt: { fontSize: 11, color: C.muted, fontVariant: ['tabular-nums'] },
   rowNow: { fontSize: 20, lineHeight: 29, fontWeight: '700', color: C.fg },
-  rowGone: { fontSize: 14, lineHeight: 20, color: '#c7c1b4' },
+  rowGone: { fontSize: 14, lineHeight: 20, color: '#b8bfca' },
   rowNext: { fontSize: 15, lineHeight: 22, color: C.muted },
   barHit: { paddingVertical: 8, marginTop: 2 },
   track: { flexDirection: 'row', gap: 3, alignItems: 'center' },
@@ -740,7 +755,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   toastText: { color: '#fff', fontSize: 14, fontVariant: ['tabular-nums'] },
-  toastUndo: { color: '#ffd65a', fontSize: 14, fontWeight: '700' },
+  toastUndo: { color: '#9ec0ff', fontSize: 14, fontWeight: '700' },
 
   sheetTitle: { fontSize: 17, fontWeight: '700', color: C.fg, marginBottom: 4 },
   sheetNote: { marginTop: 6, fontSize: 14, lineHeight: 21, color: C.muted },

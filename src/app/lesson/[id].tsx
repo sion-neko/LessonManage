@@ -23,6 +23,7 @@ import { C } from '@/constants/colors';
 import * as repo from '@/db/repo';
 import type { Lesson, Topic } from '@/data/types';
 import { chapterSegments } from '@/lib/chapters';
+import { colorOf, topicColors } from '@/lib/topic-color';
 import { fmtDateLong, todayYmd } from '@/lib/date';
 import { byTime, topicLabel, useLoadedState } from '@/state/app-state';
 import { usePlayer } from '@/state/player';
@@ -101,6 +102,14 @@ export default function LessonScreen() {
   const recordingHere = rec.target?.kind === 'lesson' && rec.target.lessonId === lesson.id;
   const lessonRec = data.recordings.find((r) => r.kind === 'lesson' && r.lessonId === lesson.id);
   const practiceRecs = data.recordings.filter((r) => r.kind === 'practice' && r.lessonId === lesson.id);
+  // トピックの色（このレッスンの中で同じ色が出ないように）と、左の時間の列
+  const colors = topicColors(lesson.topics);
+  const showTimes = !!lessonRec || recordingHere;
+  const segs = lessonRec ? chapterSegments(lesson, lessonRec.duration) : [];
+  const startOf = (k: string | null) => {
+    const g = k ? segs.find((x) => x.topicKey === k) : undefined;
+    return g ? fmtDur(g.from) : undefined;
+  };
   const busy = () => {
     if (!rec.target) return false;
     Alert.alert('録音中です', 'ほかの録音を止めてから');
@@ -146,12 +155,15 @@ export default function LessonScreen() {
           <>
             {lessonRec && <LessonPlayer recId={lessonRec.id} lesson={lesson} />}
             <LsHeading>やること</LsHeading>
-            <LineList
-              items={lesson.homework}
-              variant="homework"
-              onAdd={(text) => act((db) => repo.addLine(db, lesson.id, 'homework', null, text))}
-              {...lineActions}
-            />
+            {/* やることは左に紺の太い線（ホームと同じ） */}
+            <View style={styles.hw}>
+              <LineList
+                items={lesson.homework}
+                variant="homework"
+                onAdd={(text) => act((db) => repo.addLine(db, lesson.id, 'homework', null, text))}
+                {...lineActions}
+              />
+            </View>
             <LsHeading>学んだこと</LsHeading>
             {groups.map((t) => (
               <View
@@ -163,6 +175,9 @@ export default function LessonScreen() {
                   <TopicHeading
                     label={t ? topicLabel(data, t) : 'トピックなし'}
                     song={t?.kind === 'song'}
+                    color={colorOf(colors, t?.key ?? null)}
+                    times={showTimes}
+                    at={startOf(t?.key ?? null)}
                     onPress={t ? () => setEditTopic(t) : undefined}
                   />
                 )}
@@ -178,6 +193,7 @@ export default function LessonScreen() {
                   }
                   atStyle={recordingHere ? 'live' : lessonRec ? 'saved' : undefined}
                   onAtPress={lessonRec ? (at) => player.play(lessonRec, at) : undefined}
+                  spine={{ color: colorOf(colors, t?.key ?? null), times: showTimes }}
                   {...lineActions}
                 />
               </View>
@@ -236,8 +252,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.card },
   date: { paddingHorizontal: 20, fontSize: 28, fontWeight: '700', lineHeight: 35, color: C.fg },
   segWrap: { paddingTop: 14, paddingHorizontal: 20 },
-  player: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18, marginHorizontal: 20, padding: 12, borderRadius: 14, backgroundColor: '#f7f3e6' },
-  ppl: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+  hw: { marginLeft: 20, borderLeftWidth: 3, borderLeftColor: C.accent, borderRadius: 1.5 },
+  player: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 20, marginHorizontal: 20 },
+  ppl: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
   pTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   openPlayer: { flexDirection: 'row', alignItems: 'center', gap: 1 },
   openPlayerText: { fontSize: 13, fontWeight: '600', color: C.accentDark },
@@ -257,6 +274,7 @@ function LessonPlayer({ recId, lesson }: { recId: string; lesson: Lesson }) {
   const on = p.recId === r.id;
   const dur = on && p.duration ? p.duration : r.duration;
   const pos = scrub ?? (on ? p.position : 0);
+  const colors = topicColors(lesson.topics);
   const label = (k: string | null) => {
     const t = lesson.topics.find((x) => x.key === k);
     return t ? topicLabel(data, t) : 'トピックなし';
@@ -264,7 +282,7 @@ function LessonPlayer({ recId, lesson }: { recId: string; lesson: Lesson }) {
   return (
     <View style={styles.player}>
       <Pressable onPress={() => (on ? p.toggle() : p.play(r))} style={styles.ppl} accessibilityLabel={on && p.playing ? '一時停止' : '再生'}>
-        <Icon name={on && p.playing ? 'pause' : 'play'} size={18} color="#fff" />
+        <Icon name={on && p.playing ? 'pause' : 'play'} size={20} color="#fff" />
       </Pressable>
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.pTop}>
@@ -288,6 +306,8 @@ function LessonPlayer({ recId, lesson }: { recId: string; lesson: Lesson }) {
             dur={dur}
             pos={pos}
             label={label}
+            marks={lesson.learned.filter((n) => n.at != null && !n.bookmark).map((n) => n.at as number)}
+            colorOf={(k) => colorOf(colors, k)}
             onScrub={setScrub}
             onSeek={(t) => {
               // まだ読み込んでいない録音なら、流さずに読み込んでから位置を変える

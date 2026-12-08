@@ -5,12 +5,17 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { FolderHeader } from '@/components/folder-header';
 import { Icon } from '@/components/icon';
 import { RecordDock } from '@/components/play-bar';
+import { AtPlay } from '@/components/line-list';
+import { RecTrack } from '@/components/rec-track';
 import { Blank, GoButton } from '@/components/ui';
 import { C } from '@/constants/colors';
-import type { AppData, Line, Topic } from '@/data/types';
+import type { AppData, Lesson, Line, Recording, Topic } from '@/data/types';
+import { chapterSegments } from '@/lib/chapters';
 import { fmtDate } from '@/lib/date';
+import { colorOf, topicColors } from '@/lib/topic-color';
 import { byTime, lessonsOf, topicLabel, useLoadedState } from '@/state/app-state';
-import { useRecorder } from '@/state/recorder';
+import { usePlayer } from '@/state/player';
+import { fmtDur, useRecorder } from '@/state/recorder';
 
 // ホーム：選んでいるフォルダの直近のレッスンを1画面で
 export default function HomeScreen() {
@@ -57,11 +62,13 @@ export default function HomeScreen() {
     .map((t) => ({ topic: t, lines: byTime(lesson.learned.filter((n) => !n.bookmark && n.topicKey === (t ? t.key : null))) }))
     .filter((g) => g.lines.length > 0);
 
+  const lessonRec = data.recordings.find((r) => r.kind === 'lesson' && r.lessonId === lesson.id);
+
   return (
     <View style={styles.screen}>
       <FolderHeader />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        {/* レッスンのページへのリンク：やることの枠の上に、日付の見出しとして。やることの枠は押せない（リンクと中身を分ける） */}
+        {/* レッスンのページへのリンク：やることの上に、日付の見出しとして。やることは押せない（リンクと中身を分ける） */}
         <Pressable onPress={openLesson} style={({ pressed }) => [styles.lessonLink, pressed && { opacity: 0.5 }]} accessibilityRole="button">
           <Text style={styles.lessonDate}>{fmtDate(lesson.date)}のレッスン</Text>
           <View style={styles.openRow}>
@@ -69,17 +76,17 @@ export default function HomeScreen() {
             <Icon name="chevron" size={13} color={C.accent} />
           </View>
         </Pressable>
-        <View style={styles.hero}>
-          <Text style={styles.heroTitle}>やること</Text>
+        {/* やること：色の面をやめ、左の紺の線だけで区切る（design/prototypes/look-5-navy.html） */}
+        <View style={styles.hw}>
+          <Text style={styles.hwTitle}>やること</Text>
           {lesson.homework.length === 0 && <Text style={styles.hwEmpty}>レッスンのページで書くと、ここに出ます</Text>}
           {lesson.homework.map((h) => (
-            <View key={h.id} style={styles.hwRow}>
-              <View style={styles.hwDot} />
-              <Text style={styles.hwText}>{h.text}</Text>
-            </View>
+            <Text key={h.id} style={styles.hwText}>
+              {h.text}
+            </Text>
           ))}
         </View>
-        <Learned groups={groups} data={data} />
+        <Learned groups={groups} data={data} lesson={lesson} rec={lessonRec} />
       </ScrollView>
       <RecordDock label="個人練を録音" onRecord={recordPractice} shrink bottom={12} />
     </View>
@@ -90,25 +97,61 @@ type Group = { topic: Topic | null; lines: Line[] };
 
 const goSong = (t: Topic | null) => (t?.kind === 'song' ? () => router.push({ pathname: '/song/[id]', params: { id: t.songId } }) : undefined);
 
-// 学んだこと：やることと同じく1つの枠にまとめ、題を付ける。トピックは枠の中の灰色の小見出し（曲は押すとその曲のページへ）、行は灰色の点
-// トピックごとに枠を分けると細切れで、何のまとまりか分からなかったため
-function Learned({ groups, data }: { groups: Group[]; data: AppData }) {
-  if (groups.length === 0) return null;
+// 学んだこと：1つの白い面にまとめる。レッスン録音があれば、頭に再生ボタンと録音の線（チャプターの色、しおりの点＝学んだことの時間）。
+// トピックは色の四角と名前の小見出し（曲は押すとその曲のページへ）。時間のある行は右の「▶12:40」で、その位置から流れる
+function Learned({ groups, data, lesson, rec }: { groups: Group[]; data: AppData; lesson: Lesson; rec?: Recording }) {
+  const p = usePlayer();
+  if (groups.length === 0 && !rec) return null;
+  const colors = topicColors(lesson.topics);
+  const on = !!rec && p.recId === rec.id;
+  const dur = rec ? (on && p.duration ? p.duration : rec.duration) : 0;
+  const pins = groups.flatMap((g) => g.lines.filter((n) => n.at != null).map((n) => n.at as number));
+  const keyColor = (k: string | null) => colorOf(colors, k);
   return (
     <View style={a.card}>
-      <Text style={a.title}>学んだこと</Text>
-      {groups.map((g, i) => (
-        <View key={g.topic?.key ?? 'none'} style={i > 0 && a.sep}>
+      {rec ? (
+        <>
+          <View style={a.recHead}>
+            <Pressable
+              onPress={() => (on ? p.toggle() : p.play(rec))}
+              style={({ pressed }) => [a.play, pressed && { opacity: 0.7 }]}
+              accessibilityRole="button"
+              accessibilityLabel={on && p.playing ? '一時停止' : 'レッスンの録音を再生'}>
+              <Icon name={on && p.playing ? 'pause' : 'play'} size={16} color="#fff" />
+            </Pressable>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={a.title}>学んだこと</Text>
+              <Text style={a.recSub}>{on && p.position > 0 ? `レッスンの録音 ${fmtDur(p.position)} / ${fmtDur(dur)}` : `レッスンの録音 ${fmtDur(dur)}`}</Text>
+            </View>
+          </View>
+          {dur > 0 && (
+            <View style={a.track}>
+              <RecTrack segs={chapterSegments(lesson, dur)} dur={dur} colorOf={keyColor} pins={pins} pos={on ? p.position : null} />
+            </View>
+          )}
+        </>
+      ) : (
+        <Text style={[a.title, { marginBottom: 4 }]}>学んだこと</Text>
+      )}
+      {groups.map((g) => (
+        <View key={g.topic?.key ?? 'none'} style={a.group}>
           {g.topic && (
             <Pressable onPress={goSong(g.topic)} disabled={g.topic.kind !== 'song'} style={a.head}>
-              <Text style={a.headText} numberOfLines={1}>{topicLabel(data, g.topic)}</Text>
-              {g.topic.kind === 'song' && <Icon name="chevron" size={13} color={C.chevron} />}
+              <View style={[a.sq, { backgroundColor: keyColor(g.topic.key) }]} />
+              <Text style={a.headText} numberOfLines={1}>
+                {topicLabel(data, g.topic)}
+              </Text>
+              {g.topic.kind === 'song' && <Icon name="chevron" size={12} color={C.chevron} />}
             </Pressable>
           )}
-          {g.lines.map((n) => (
-            <View key={n.id} style={a.row}>
-              <View style={a.dot} />
+          {g.lines.map((n, i) => (
+            <View key={n.id} style={[a.row, i > 0 && a.rowSep]}>
               <Text style={a.text}>{n.text}</Text>
+              {rec && n.at != null && (
+                <Pressable onPress={() => p.play(rec, n.at)} hitSlop={8} accessibilityLabel={`${fmtDur(n.at)}から再生`}>
+                  <AtPlay at={n.at} color={keyColor(g.topic?.key ?? null)} />
+                </Pressable>
+              )}
             </View>
           ))}
         </View>
@@ -117,27 +160,29 @@ function Learned({ groups, data }: { groups: Group[]; data: AppData }) {
   );
 }
 const a = StyleSheet.create({
-  card: { marginTop: 12, marginHorizontal: 16, borderRadius: 18, backgroundColor: C.card, padding: 18, paddingBottom: 12 },
-  title: { marginBottom: 6, fontSize: 22, fontWeight: '800', color: C.fg },
-  sep: { marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
-  headText: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: C.muted },
-  row: { flexDirection: 'row', paddingVertical: 4 },
-  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.bullet, marginTop: 10, marginLeft: 2, marginRight: 9 },
-  text: { flex: 1, fontSize: 16, lineHeight: 24, color: C.fg },
+  card: { marginTop: 18, marginHorizontal: 12, borderRadius: 16, backgroundColor: C.card, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
+  recHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  play: { width: 38, height: 38, borderRadius: 19, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 17, fontWeight: '800', color: C.fg },
+  recSub: { marginTop: 1, fontSize: 12, color: C.muted, fontVariant: ['tabular-nums'] },
+  track: { marginTop: 12, marginBottom: 4 },
+  group: { marginTop: 8 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+  sq: { width: 8, height: 8, borderRadius: 2 },
+  headText: { flexShrink: 1, fontSize: 13, fontWeight: '700', color: C.fg },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 7 },
+  rowSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e8ebf0' },
+  text: { flex: 1, fontSize: 15, lineHeight: 22, color: C.fg },
 });
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  hero: { marginTop: 8, marginHorizontal: 16, borderRadius: 18, backgroundColor: C.heroBg, padding: 18 },
-  lessonLink: { flexDirection: 'row', alignItems: 'center', marginTop: 10, marginHorizontal: 20, paddingVertical: 6 },
-  lessonDate: { flex: 1, fontSize: 15, fontWeight: '600', color: C.muted },
+  lessonLink: { flexDirection: 'row', alignItems: 'center', marginTop: 6, marginHorizontal: 20, paddingVertical: 6 },
+  lessonDate: { flex: 1, fontSize: 14, fontWeight: '600', color: C.muted },
   openRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  openText: { fontSize: 15, fontWeight: '600', color: C.accent },
-  heroTitle: { marginBottom: 6, fontSize: 22, fontWeight: '800', color: C.fg },
-  hwRow: { flexDirection: 'row', paddingVertical: 5 },
-  hwDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.accent, marginTop: 10, marginLeft: 2, marginRight: 8 },
-  hwEmpty: { paddingVertical: 5, fontSize: 15, color: '#b8a36a' },
-  hwText: { flex: 1, fontSize: 17, fontWeight: '600', lineHeight: 25, color: C.fg },
-  dock: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, backgroundColor: C.bg },
+  openText: { fontSize: 14, fontWeight: '600', color: C.accent },
+  hw: { marginTop: 6, marginHorizontal: 20, paddingLeft: 14, paddingVertical: 2, borderLeftWidth: 3, borderLeftColor: C.accent },
+  hwTitle: { marginBottom: 2, fontSize: 12, fontWeight: '700', color: C.muted },
+  hwEmpty: { paddingVertical: 4, fontSize: 15, color: C.muted },
+  hwText: { paddingVertical: 4, fontSize: 17, fontWeight: '700', lineHeight: 25, color: C.fg },
 });

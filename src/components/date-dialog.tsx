@@ -12,7 +12,7 @@ const p2 = (n: number) => String(n).padStart(2, '0');
 const ymd = (y: number, m: number, d: number) => `${y}-${p2(m + 1)}-${p2(d)}`;
 
 // 日付を選ぶ小さな枠（画面の真ん中。iPhone のカレンダーの月の表示と同じ並び）。
-// 今の日付に金色の丸、今日は金色の字。‹ › で月を移る
+// 今の日付に紺の丸、今日は紺の字。‹ › で月を移る
 export function DateDialog({
   visible,
   title,

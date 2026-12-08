@@ -12,10 +12,10 @@ import { NoneYet } from './lesson-parts';
 import { usePlayerSheet } from './player-sheet';
 
 // 録音の一覧（レッスンページの個人練、曲ページの録音で同じ形）。
-// 線で区切った行。左に日付、真ん中にメモと曲名など、右に灰色の時間と金色の▶。
+// 線で区切った行。左に日付、真ん中にメモと曲名など、右に灰色の時間と紺の▶。
 // 流れるのは▶を押したときだけ。行のほかの場所を押すと、流さずに再生画面が開く。
-// 流れている行は、左の日付が音の印に、メモが金色に、▶が一時停止に変わる。
-// さっき保存した録音の行は、出たときに薄い金色に光ってから戻る
+// 流れている行は、左の日付が音の印に、メモが紺に、▶が一時停止に変わる。
+// さっき保存した録音の行は、出たときに薄い紺に光ってから戻る
 export function RecList({ recs, sub }: { recs: Recording[]; sub: (r: Recording) => { label: string; song?: boolean } }) {
   const p = usePlayer();
   const sheet = usePlayerSheet();
@@ -70,7 +70,7 @@ export function RecList({ recs, sub }: { recs: Recording[]; sub: (r: Recording) 
   );
 }
 
-// さっき保存した録音の行：一覧に出たときに薄い金色にしておき、ゆっくり白に戻す（どれが今の録音か分かるように）。
+// さっき保存した録音の行：一覧に出たときに薄い紺にしておき、ゆっくり白に戻す（どれが今の録音か分かるように）。
 // 保存してから少し経っている（ほかの画面を見てから戻ってきたなど）ときは光らせない
 const FRESH_MS = 20000;
 function Fresh({ saved, children }: { saved: number | null; children: ReactNode }) {
@@ -80,7 +80,7 @@ function Fresh({ saved, children }: { saved: number | null; children: ReactNode 
     glow.set(1);
     glow.set(withDelay(900, withTiming(0, { duration: 1800, easing: Easing.inOut(Easing.quad) })));
   }, [saved, glow]);
-  const style = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(glow.get(), [0, 1], ['rgba(247,231,180,0)', 'rgba(247,231,180,1)']) }));
+  const style = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(glow.get(), [0, 1], ['rgba(214,224,240,0)', 'rgba(214,224,240,1)']) }));
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 

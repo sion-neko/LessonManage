@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { C } from '@/constants/colors';
 import { Icon, type IconName } from './icon';
 
-/** 金色の大きなボタン（「個人練を録音」「最初のレッスン」など） */
+/** 紺の大きなボタン（「個人練を録音」「最初のレッスン」など） */
 export function GoButton({ label, icon, onPress }: { label: string; icon?: IconName; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button">
@@ -52,7 +52,7 @@ export function ListRow({ title, sub, last, onPress }: { title: string; sub?: st
   );
 }
 
-/** 一覧の右下に浮かぶ金色の＋（新しいレッスン・曲を追加） */
+/** 一覧の右下に浮かぶ紺の＋（新しいレッスン・曲を追加） */
 export function PlusButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.plusWrap}>

@@ -10,7 +10,7 @@ export type MenuItem = {
   icon?: IconName;
   /** チェックを付ける（今のフォルダ） */
   checked?: boolean;
-  /** 金色の文字（「＋ フォルダを追加」） */
+  /** 紺の文字（「＋ フォルダを追加」） */
   accent?: boolean;
   /** 赤い文字（削除・破棄。iPhone と同じ） */
   danger?: boolean;
