@@ -1,0 +1,326 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案 5 の色の案 2（明るく親しみやすく）</title>
+<style>
+/* Anthropic の frontend-design スキル（anthropics/skills）の進め方で作った案。
+   先に決めたこと（トークンの計画）：
+   色：紺 #1e2d4a（文字・ボタン）／テラコッタ #c8553d（押すと流れる時間だけ）／地 #f4f5f7（クリーム色にしない）／面 #ffffff／線 #dde1e7／薄い字 #6b7280
+       曲の色はグラデーションをやめて平らな色：モーツァルト #3f7d6e、カイザー #b0843a、音階 #8a94a6
+   字：iOS のアプリなので端末の字（ヒラギノ）。大きさは 28 / 20 / 16 / 14 / 12 の5段だけ
+   並び：レッスンの録音を1本の線にして、学んだことをその線の上の時間の位置にぶら下げる（線＝録音、点＝押すと流れる、白い点＝時間なし）
+   ほかは控えめに：カードの影なし、同じ角丸を全部に使わない、字間を空けた見出し・「A · B · C」の並べ書き・大きな数字＋小さなラベルの飾りを使わない */
+:root { --btn: var(--navy); --navy: #1e2d4a; --terra: #c8553d; --bg: #f4f5f7; --surface: #fff; --line: #dde1e7; --muted: #6b7280; --moz: #3f7d6e; --kay: #b0843a; --sca: #8a94a6; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e6e6eb; color: #1c1c1e; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+.wrap { max-width: 1500px; margin: 0 auto; padding: 28px 18px 80px; }
+h1 { font-size: 24px; margin: 0 0 6px; }
+h2 { font-size: 18px; margin: 32px 0 6px; }
+.lead, .why { color: #48484a; font-size: 14px; line-height: 1.8; margin: 0; max-width: 92ch; }
+.why li { margin: 2px 0; }
+.phones { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 16px; }
+.fr { width: 330px; }
+.fr > b { display: block; font-size: 15px; margin: 0 0 8px 4px; }
+.scr { position: relative; height: 690px; border-radius: 34px; border: 7px solid #111; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); color: var(--navy); font-size: 14px; }
+.body { flex: 1; overflow: hidden; }
+.num { font-variant-numeric: tabular-nums; }
+ul { margin: 0; padding: 0; list-style: none; }
+
+.ttl { padding: 18px 20px 12px; display: flex; justify-content: space-between; align-items: flex-end; }
+.ttl small { display: block; color: var(--muted); font-size: 12px; }
+.ttl b { font-size: 28px; font-weight: 800; line-height: 1.2; }
+.ttl i { font-style: normal; font-size: 20px; padding-bottom: 6px; }
+.navr { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; font-size: 20px; flex: none; }
+
+/* やること：枠や色の面をやめ、左の紺の線だけで区切る */
+.todo { margin: 0 20px 18px; padding: 2px 0 2px 14px; border-left: 3px solid var(--btn); }
+.todo h3 { font-size: 12px; color: var(--muted); font-weight: 700; margin: 0 0 2px; display: flex; justify-content: space-between; }
+.todo h3 span { font-weight: 400; }
+.todo li { font-size: 16px; font-weight: 700; line-height: 1.45; padding: 4px 0; }
+
+/* 先生に言われたこと（ホーム）：白い面1枚、曲名は曲の色の字 */
+.said { background: var(--surface); margin: 0 12px 12px; border-radius: 16px; padding: 12px 16px 6px; }
+.said h3 { font-size: 12px; color: var(--muted); font-weight: 700; margin: 0 0 6px; }
+.said .song { font-size: 12px; font-weight: 700; margin: 8px 0 0; }
+.said li { display: flex; gap: 10px; padding: 6px 0; font-size: 14px; line-height: 1.5; border-bottom: 1px solid #eef0f3; }
+.said li:last-child { border-bottom: none; }
+.said .t { margin-left: auto; flex: none; color: var(--terra); font-size: 12px; font-weight: 700; padding-top: 2px; display: flex; align-items: center; gap: 3px; }
+
+.said .rec2 { display: flex; align-items: center; gap: 12px; }
+.said .rec2 b { font-size: 16px; display: block; }
+.said .rec2 small { font-size: 12px; color: var(--muted); }
+.said .track { margin: 14px 0 14px; }
+.said .play { width: 36px; height: 36px; }
+/* 録音の線（ホーム）：横1本、学んだことの位置に点 */
+.rec { margin: 0 12px 12px; background: var(--surface); border-radius: 16px; padding: 12px 16px 14px; }
+.rec .hd { display: flex; align-items: center; gap: 12px; }
+.rec .hd b { font-size: 16px; }
+.rec .hd small { display: block; font-size: 12px; color: var(--muted); }
+.play { width: 40px; height: 40px; border-radius: 50%; background: var(--btn); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
+.track { position: relative; height: 4px; margin: 16px 0 4px; display: flex; gap: 2px; }
+.track i { display: block; height: 100%; border-radius: 2px; }
+.track .pin { position: absolute; top: -4px; width: 12px; height: 12px; border-radius: 6px; background: var(--terra); border: 2px solid #fff; margin-left: -6px; }
+.track .head { position: absolute; top: -8px; width: 2px; height: 20px; background: var(--navy); }
+.ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+
+.week { margin: 0 20px; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+.week .d { display: flex; gap: 6px; }
+.week .d span { width: 22px; height: 22px; border-radius: 6px; background: #e6e8ec; font-size: 10px; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.week .d span.on { background: var(--navy); color: #fff; }
+
+.dock { position: absolute; left: 16px; right: 16px; bottom: 74px; height: 50px; border-radius: 12px; background: var(--rec, var(--btn)); color: #fff; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+.tabs { flex: none; display: flex; justify-content: space-around; padding: 8px 0 16px; font-size: 10px; background: rgba(249,249,250,.96); border-top: 1px solid var(--line); }
+.tabs span { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #a0a5ad; }
+.tabs span::before { content: ""; width: 20px; height: 18px; border-radius: 5px; background: currentColor; opacity: .5; }
+.tabs .on { color: var(--btn); }
+.tabs .on::before { opacity: 1; }
+
+/* レッスンページ：録音を縦の線にして、学んだことを時間の位置にぶら下げる */
+.lh { padding: 0 20px 14px; }
+.lh h2 { font-size: 28px; margin: 0; font-weight: 800; }
+.lh p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.lplay { margin: 14px 20px 18px; display: flex; align-items: center; gap: 12px; }
+.lplay .play { width: 48px; height: 48px; }
+.lplay > span:last-child { font-size: 13px; color: var(--muted); }
+.spine { margin: 0 20px; position: relative; }
+.row { display: grid; grid-template-columns: 44px 18px 1fr; align-items: start; }
+.row .tm { font-size: 12px; text-align: right; padding-right: 6px; color: var(--muted); padding-top: 2px; }
+.row .rail { position: relative; align-self: stretch; }
+.row .rail::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 4px; background: var(--c); }
+.row .tx { padding: 0 0 12px 6px; font-size: 14px; line-height: 1.5; }
+.row.ch .tx { font-size: 16px; font-weight: 800; padding-bottom: 8px; }
+.row.ch .tm { color: var(--navy); font-weight: 700; }
+.row.it .tm { color: var(--terra); font-weight: 700; }
+.row .dot { position: absolute; left: 3px; top: 4px; width: 12px; height: 12px; border-radius: 6px; background: var(--terra); border: 2px solid var(--bg); z-index: 1; }
+.row .dot.none { background: var(--bg); border: 2px solid var(--c); }
+.row.ch .rail::after { content: ""; position: absolute; left: 1px; top: 1px; width: 16px; height: 16px; border-radius: 4px; background: var(--c); }
+
+.pal { margin-top: 44px; }
+.pal > h2 { font-size: 20px; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+.pal > h2 i { width: 20px; height: 20px; border-radius: 6px; display: inline-block; }
+.pal > p { font-size: 13px; color: #48484a; line-height: 1.75; margin: 0; max-width: 96ch; }
+.pal .phones { margin-top: 12px; }
+</style>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="play" viewBox="4 3.5 17 17"><path d="M8 6.2v11.6a1.2 1.2 0 0 0 1.8 1.03l9.4-5.8a1.2 1.2 0 0 0 0-2.06l-9.4-5.8A1.2 1.2 0 0 0 8 6.2z" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+<div class="wrap">
+  <h1>案 5 の色の案 2：明るく親しみやすく</h1>
+  <p class="lead">
+    前回は録音ボタンが暗い色ばかりだったので、ボタン（とくに録音ボタン）を明るい色にした5通りです。文字は読みやすいよう濃い灰色のまま。並びは案 5 のままです。どれも、ボタン（再生・録音・やることの線）と「押すと流れる時間」の2色を決め、曲の色（録音の線やチャプターの印）はその2色とぶつからないように組み直しています。
+    クリーム色の地にテラコッタ、黒い地に明るい1色の組み合わせは避けています。
+  </p>
+
+  <section class="pal" style="--navy:#2b2b2e;--btn:#f0603f;--terra:#d14b2f;--bg:#f7f7f8;--surface:#fff;--line:#e6e6e9;--muted:#707078;--moz:#2f8f7a;--kay:#e8a42c;--sca:#8f9bb0;">
+    <h2>G　コーラル <i style="background:#f0603f"></i><i style="background:#d14b2f"></i></h2>
+    <p>明るい赤みのオレンジ。テラコッタを明るく、元気にした色。録音ボタンもこの色。</p>
+    <div class="phones">
+    <div class="fr"><b>ホーム</b>
+      <div class="scr"><div class="body">
+        <div class="ttl"><div><small>12月6日（日）</small><b>バイオリン</b></div><i>•••</i></div>
+        <div class="todo"><h3>やること<span>12/4（金）のレッスンから</span></h3>
+          <ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li><li>3オクターブの音階 ト長調</li></ul></div>
+        <div class="said"><div class="rec2"><span class="play"><svg width="15" height="15"><use href="#play"/></svg></span><div><b>先生に言われたこと</b><small>12/4 のレッスンの録音、残り26分</small></div></div>
+          <div class="track"><i style="flex:1.2;background:var(--sca)"></i><i style="flex:3;background:var(--moz)"></i><i style="flex:1.6;background:var(--kay)"></i><i style="flex:.8;background:var(--line)"></i>
+            <span class="pin" style="left:4%"></span><span class="pin" style="left:15%"></span><span class="pin" style="left:29%"></span><span class="pin" style="left:61%"></span><span class="head" style="left:42%"></span></div>
+          
+          <div class="song" style="color:var(--moz)">モーツァルト 協奏曲第3番 1楽章</div>
+          <ul><li>最初のトゥッティ明けは弓を元から。たっぷり<span class="t"><svg width="8" height="8"><use href="#play"/></svg>6:50</span></li>
+              <li>16分の速いところは弓を少なく、弦の近くで<span class="t"><svg width="8" height="8"><use href="#play"/></svg>13:00</span></li></ul>
+          <div class="song" style="color:var(--kay)">カイザー 8番</div>
+          <ul><li>スタッカートは弓を止めてから次へ<span class="t"><svg width="8" height="8"><use href="#play"/></svg>27:30</span></li></ul></div>
+        
+      </div><div class="dock">個人練を録音</div><div class="tabs"><span class="on">ホーム</span><span>レッスン</span><span>曲</span><span>タイムライン</span></div></div>
+    </div>
+
+    <div class="fr"><b>レッスンページ</b>
+      <div class="scr"><div class="navr">‹ <span>•••</span></div><div class="body">
+        <div class="lh"><h2>12/4 のレッスン</h2><p>金曜日、2日前。45分の録音</p></div>
+        <div class="lplay"><span class="play"><svg width="18" height="18"><use href="#play"/></svg></span><span>続きから再生（残り26分）</span></div>
+        <div class="todo"><h3>やること</h3><ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li></ul></div>
+        <div class="spine num">
+          <div class="row ch" style="--c:var(--sca)"><span class="tm">0:00</span><span class="rail"></span><span class="tx">音階</span></div>
+          <div class="row it" style="--c:var(--sca)"><span class="tm">1:35</span><span class="rail"><i class="dot"></i></span><span class="tx">上で弓を返す前に減速しない</span></div>
+          <div class="row ch" style="--c:var(--moz)"><span class="tm">6:50</span><span class="rail"></span><span class="tx">モーツァルト 協奏曲第3番</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm">6:50</span><span class="rail"><i class="dot"></i></span><span class="tx">最初のトゥッティ明けは弓を元から。たっぷり</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm">13:00</span><span class="rail"><i class="dot"></i></span><span class="tx">16分の速いところは弓を少なく、弦の近くで</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm"></span><span class="rail"><i class="dot none"></i></span><span class="tx">提示部の最後はテンポを落とさない</span></div>
+          <div class="row ch" style="--c:var(--kay)"><span class="tm">27:10</span><span class="rail"></span><span class="tx">カイザー 8番</span></div>
+          <div class="row it" style="--c:var(--kay)"><span class="tm">27:30</span><span class="rail"><i class="dot"></i></span><span class="tx">スタッカートは弓を止めてから次へ</span></div>
+        </div>
+      </div></div>
+    </div>
+  
+  </section>
+
+  <section class="pal" style="--navy:#24292f;--btn:#1e8fd6;--terra:#1478b8;--bg:#f5f7f9;--surface:#fff;--line:#e2e7ec;--muted:#6b7480;--moz:#3aa676;--kay:#f08a3c;--sca:#9aa3b5;">
+    <h2>H　空色 <i style="background:#1e8fd6"></i><i style="background:#1478b8"></i></h2>
+    <p>すっきり明るい青。晴れた日のような軽さ。曲の色は緑・オレンジ・灰。</p>
+    <div class="phones">
+    <div class="fr"><b>ホーム</b>
+      <div class="scr"><div class="body">
+        <div class="ttl"><div><small>12月6日（日）</small><b>バイオリン</b></div><i>•••</i></div>
+        <div class="todo"><h3>やること<span>12/4（金）のレッスンから</span></h3>
+          <ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li><li>3オクターブの音階 ト長調</li></ul></div>
+        <div class="said"><div class="rec2"><span class="play"><svg width="15" height="15"><use href="#play"/></svg></span><div><b>先生に言われたこと</b><small>12/4 のレッスンの録音、残り26分</small></div></div>
+          <div class="track"><i style="flex:1.2;background:var(--sca)"></i><i style="flex:3;background:var(--moz)"></i><i style="flex:1.6;background:var(--kay)"></i><i style="flex:.8;background:var(--line)"></i>
+            <span class="pin" style="left:4%"></span><span class="pin" style="left:15%"></span><span class="pin" style="left:29%"></span><span class="pin" style="left:61%"></span><span class="head" style="left:42%"></span></div>
+          
+          <div class="song" style="color:var(--moz)">モーツァルト 協奏曲第3番 1楽章</div>
+          <ul><li>最初のトゥッティ明けは弓を元から。たっぷり<span class="t"><svg width="8" height="8"><use href="#play"/></svg>6:50</span></li>
+              <li>16分の速いところは弓を少なく、弦の近くで<span class="t"><svg width="8" height="8"><use href="#play"/></svg>13:00</span></li></ul>
+          <div class="song" style="color:var(--kay)">カイザー 8番</div>
+          <ul><li>スタッカートは弓を止めてから次へ<span class="t"><svg width="8" height="8"><use href="#play"/></svg>27:30</span></li></ul></div>
+        
+      </div><div class="dock">個人練を録音</div><div class="tabs"><span class="on">ホーム</span><span>レッスン</span><span>曲</span><span>タイムライン</span></div></div>
+    </div>
+
+    <div class="fr"><b>レッスンページ</b>
+      <div class="scr"><div class="navr">‹ <span>•••</span></div><div class="body">
+        <div class="lh"><h2>12/4 のレッスン</h2><p>金曜日、2日前。45分の録音</p></div>
+        <div class="lplay"><span class="play"><svg width="18" height="18"><use href="#play"/></svg></span><span>続きから再生（残り26分）</span></div>
+        <div class="todo"><h3>やること</h3><ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li></ul></div>
+        <div class="spine num">
+          <div class="row ch" style="--c:var(--sca)"><span class="tm">0:00</span><span class="rail"></span><span class="tx">音階</span></div>
+          <div class="row it" style="--c:var(--sca)"><span class="tm">1:35</span><span class="rail"><i class="dot"></i></span><span class="tx">上で弓を返す前に減速しない</span></div>
+          <div class="row ch" style="--c:var(--moz)"><span class="tm">6:50</span><span class="rail"></span><span class="tx">モーツァルト 協奏曲第3番</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm">6:50</span><span class="rail"><i class="dot"></i></span><span class="tx">最初のトゥッティ明けは弓を元から。たっぷり</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm">13:00</span><span class="rail"><i class="dot"></i></span><span class="tx">16分の速いところは弓を少なく、弦の近くで</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm"></span><span class="rail"><i class="dot none"></i></span><span class="tx">提示部の最後はテンポを落とさない</span></div>
+          <div class="row ch" style="--c:var(--kay)"><span class="tm">27:10</span><span class="rail"></span><span class="tx">カイザー 8番</span></div>
+          <div class="row it" style="--c:var(--kay)"><span class="tm">27:30</span><span class="rail"><i class="dot"></i></span><span class="tx">スタッカートは弓を止めてから次へ</span></div>
+        </div>
+      </div></div>
+    </div>
+  
+  </section>
+
+  <section class="pal" style="--navy:#232a26;--btn:#26a65b;--terra:#1f8a4c;--bg:#f5f8f6;--surface:#fff;--line:#e1e8e3;--muted:#6c766f;--moz:#3b82c4;--kay:#e9a02c;--sca:#9aa3b5;">
+    <h2>I　若草 <i style="background:#26a65b"></i><i style="background:#1f8a4c"></i></h2>
+    <p>明るい緑。のびのびして、練習が続きそうな感じ。曲の色は青・山吹・灰。</p>
+    <div class="phones">
+    <div class="fr"><b>ホーム</b>
+      <div class="scr"><div class="body">
+        <div class="ttl"><div><small>12月6日（日）</small><b>バイオリン</b></div><i>•••</i></div>
+        <div class="todo"><h3>やること<span>12/4（金）のレッスンから</span></h3>
+          <ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li><li>3オクターブの音階 ト長調</li></ul></div>
+        <div class="said"><div class="rec2"><span class="play"><svg width="15" height="15"><use href="#play"/></svg></span><div><b>先生に言われたこと</b><small>12/4 のレッスンの録音、残り26分</small></div></div>
+          <div class="track"><i style="flex:1.2;background:var(--sca)"></i><i style="flex:3;background:var(--moz)"></i><i style="flex:1.6;background:var(--kay)"></i><i style="flex:.8;background:var(--line)"></i>
+            <span class="pin" style="left:4%"></span><span class="pin" style="left:15%"></span><span class="pin" style="left:29%"></span><span class="pin" style="left:61%"></span><span class="head" style="left:42%"></span></div>
+          
+          <div class="song" style="color:var(--moz)">モーツァルト 協奏曲第3番 1楽章</div>
+          <ul><li>最初のトゥッティ明けは弓を元から。たっぷり<span class="t"><svg width="8" height="8"><use href="#play"/></svg>6:50</span></li>
+              <li>16分の速いところは弓を少なく、弦の近くで<span class="t"><svg width="8" height="8"><use href="#play"/></svg>13:00</span></li></ul>
+          <div class="song" style="color:var(--kay)">カイザー 8番</div>
+          <ul><li>スタッカートは弓を止めてから次へ<span class="t"><svg width="8" height="8"><use href="#play"/></svg>27:30</span></li></ul></div>
+        
+      </div><div class="dock">個人練を録音</div><div class="tabs"><span class="on">ホーム</span><span>レッスン</span><span>曲</span><span>タイムライン</span></div></div>
+    </div>
+
+    <div class="fr"><b>レッスンページ</b>
+      <div class="scr"><div class="navr">‹ <span>•••</span></div><div class="body">
+        <div class="lh"><h2>12/4 のレッスン</h2><p>金曜日、2日前。45分の録音</p></div>
+        <div class="lplay"><span class="play"><svg width="18" height="18"><use href="#play"/></svg></span><span>続きから再生（残り26分）</span></div>
+        <div class="todo"><h3>やること</h3><ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li></ul></div>
+        <div class="spine num">
+          <div class="row ch" style="--c:var(--sca)"><span class="tm">0:00</span><span class="rail"></span><span class="tx">音階</span></div>
+          <div class="row it" style="--c:var(--sca)"><span class="tm">1:35</span><span class="rail"><i class="dot"></i></span><span class="tx">上で弓を返す前に減速しない</span></div>
+          <div class="row ch" style="--c:var(--moz)"><span class="tm">6:50</span><span class="rail"></span><span class="tx">モーツァルト 協奏曲第3番</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm">6:50</span><span class="rail"><i class="dot"></i></span><span class="tx">最初のトゥッティ明けは弓を元から。たっぷり</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm">13:00</span><span class="rail"><i class="dot"></i></span><span class="tx">16分の速いところは弓を少なく、弦の近くで</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm"></span><span class="rail"><i class="dot none"></i></span><span class="tx">提示部の最後はテンポを落とさない</span></div>
+          <div class="row ch" style="--c:var(--kay)"><span class="tm">27:10</span><span class="rail"></span><span class="tx">カイザー 8番</span></div>
+          <div class="row it" style="--c:var(--kay)"><span class="tm">27:30</span><span class="rail"><i class="dot"></i></span><span class="tx">スタッカートは弓を止めてから次へ</span></div>
+        </div>
+      </div></div>
+    </div>
+  
+  </section>
+
+  <section class="pal" style="--navy:#24292b;--btn:#12a08a;--rec:#f0603f;--terra:#0e8573;--bg:#f5f8f8;--surface:#fff;--line:#e0e8e7;--muted:#6b7577;--moz:#4a7fd0;--kay:#e8a42c;--sca:#9aa3b5;">
+    <h2>J　ミントとコーラル <i style="background:#12a08a"></i><i style="background:#f0603f"></i></h2>
+    <p>再生などのボタンはミント、録音ボタンだけコーラル。録音がいちばん目立ち、ほかは爽やか。</p>
+    <div class="phones">
+    <div class="fr"><b>ホーム</b>
+      <div class="scr"><div class="body">
+        <div class="ttl"><div><small>12月6日（日）</small><b>バイオリン</b></div><i>•••</i></div>
+        <div class="todo"><h3>やること<span>12/4（金）のレッスンから</span></h3>
+          <ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li><li>3オクターブの音階 ト長調</li></ul></div>
+        <div class="said"><div class="rec2"><span class="play"><svg width="15" height="15"><use href="#play"/></svg></span><div><b>先生に言われたこと</b><small>12/4 のレッスンの録音、残り26分</small></div></div>
+          <div class="track"><i style="flex:1.2;background:var(--sca)"></i><i style="flex:3;background:var(--moz)"></i><i style="flex:1.6;background:var(--kay)"></i><i style="flex:.8;background:var(--line)"></i>
+            <span class="pin" style="left:4%"></span><span class="pin" style="left:15%"></span><span class="pin" style="left:29%"></span><span class="pin" style="left:61%"></span><span class="head" style="left:42%"></span></div>
+          
+          <div class="song" style="color:var(--moz)">モーツァルト 協奏曲第3番 1楽章</div>
+          <ul><li>最初のトゥッティ明けは弓を元から。たっぷり<span class="t"><svg width="8" height="8"><use href="#play"/></svg>6:50</span></li>
+              <li>16分の速いところは弓を少なく、弦の近くで<span class="t"><svg width="8" height="8"><use href="#play"/></svg>13:00</span></li></ul>
+          <div class="song" style="color:var(--kay)">カイザー 8番</div>
+          <ul><li>スタッカートは弓を止めてから次へ<span class="t"><svg width="8" height="8"><use href="#play"/></svg>27:30</span></li></ul></div>
+        
+      </div><div class="dock">個人練を録音</div><div class="tabs"><span class="on">ホーム</span><span>レッスン</span><span>曲</span><span>タイムライン</span></div></div>
+    </div>
+
+    <div class="fr"><b>レッスンページ</b>
+      <div class="scr"><div class="navr">‹ <span>•••</span></div><div class="body">
+        <div class="lh"><h2>12/4 のレッスン</h2><p>金曜日、2日前。45分の録音</p></div>
+        <div class="lplay"><span class="play"><svg width="18" height="18"><use href="#play"/></svg></span><span>続きから再生（残り26分）</span></div>
+        <div class="todo"><h3>やること</h3><ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li></ul></div>
+        <div class="spine num">
+          <div class="row ch" style="--c:var(--sca)"><span class="tm">0:00</span><span class="rail"></span><span class="tx">音階</span></div>
+          <div class="row it" style="--c:var(--sca)"><span class="tm">1:35</span><span class="rail"><i class="dot"></i></span><span class="tx">上で弓を返す前に減速しない</span></div>
+          <div class="row ch" style="--c:var(--moz)"><span class="tm">6:50</span><span class="rail"></span><span class="tx">モーツァルト 協奏曲第3番</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm">6:50</span><span class="rail"><i class="dot"></i></span><span class="tx">最初のトゥッティ明けは弓を元から。たっぷり</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm">13:00</span><span class="rail"><i class="dot"></i></span><span class="tx">16分の速いところは弓を少なく、弦の近くで</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm"></span><span class="rail"><i class="dot none"></i></span><span class="tx">提示部の最後はテンポを落とさない</span></div>
+          <div class="row ch" style="--c:var(--kay)"><span class="tm">27:10</span><span class="rail"></span><span class="tx">カイザー 8番</span></div>
+          <div class="row it" style="--c:var(--kay)"><span class="tm">27:30</span><span class="rail"><i class="dot"></i></span><span class="tx">スタッカートは弓を止めてから次へ</span></div>
+        </div>
+      </div></div>
+    </div>
+  
+  </section>
+
+  <section class="pal" style="--navy:#2b2629;--btn:#e2457a;--terra:#c7356a;--bg:#f8f6f7;--surface:#fff;--line:#ece4e7;--muted:#766c71;--moz:#2f8f7a;--kay:#e8a42c;--sca:#9aa3b5;">
+    <h2>K　ベリー <i style="background:#e2457a"></i><i style="background:#c7356a"></i></h2>
+    <p>明るいピンク寄りの赤。華やかで、いちばん気分が上がる色。曲の色は緑・山吹・灰。</p>
+    <div class="phones">
+    <div class="fr"><b>ホーム</b>
+      <div class="scr"><div class="body">
+        <div class="ttl"><div><small>12月6日（日）</small><b>バイオリン</b></div><i>•••</i></div>
+        <div class="todo"><h3>やること<span>12/4（金）のレッスンから</span></h3>
+          <ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li><li>3オクターブの音階 ト長調</li></ul></div>
+        <div class="said"><div class="rec2"><span class="play"><svg width="15" height="15"><use href="#play"/></svg></span><div><b>先生に言われたこと</b><small>12/4 のレッスンの録音、残り26分</small></div></div>
+          <div class="track"><i style="flex:1.2;background:var(--sca)"></i><i style="flex:3;background:var(--moz)"></i><i style="flex:1.6;background:var(--kay)"></i><i style="flex:.8;background:var(--line)"></i>
+            <span class="pin" style="left:4%"></span><span class="pin" style="left:15%"></span><span class="pin" style="left:29%"></span><span class="pin" style="left:61%"></span><span class="head" style="left:42%"></span></div>
+          
+          <div class="song" style="color:var(--moz)">モーツァルト 協奏曲第3番 1楽章</div>
+          <ul><li>最初のトゥッティ明けは弓を元から。たっぷり<span class="t"><svg width="8" height="8"><use href="#play"/></svg>6:50</span></li>
+              <li>16分の速いところは弓を少なく、弦の近くで<span class="t"><svg width="8" height="8"><use href="#play"/></svg>13:00</span></li></ul>
+          <div class="song" style="color:var(--kay)">カイザー 8番</div>
+          <ul><li>スタッカートは弓を止めてから次へ<span class="t"><svg width="8" height="8"><use href="#play"/></svg>27:30</span></li></ul></div>
+        
+      </div><div class="dock">個人練を録音</div><div class="tabs"><span class="on">ホーム</span><span>レッスン</span><span>曲</span><span>タイムライン</span></div></div>
+    </div>
+
+    <div class="fr"><b>レッスンページ</b>
+      <div class="scr"><div class="navr">‹ <span>•••</span></div><div class="body">
+        <div class="lh"><h2>12/4 のレッスン</h2><p>金曜日、2日前。45分の録音</p></div>
+        <div class="lplay"><span class="play"><svg width="18" height="18"><use href="#play"/></svg></span><span>続きから再生（残り26分）</span></div>
+        <div class="todo"><h3>やること</h3><ul><li>モーツァルト 1楽章 提示部を通して弾けるように</li><li>カイザー8番 ♩=80 でスタッカート</li></ul></div>
+        <div class="spine num">
+          <div class="row ch" style="--c:var(--sca)"><span class="tm">0:00</span><span class="rail"></span><span class="tx">音階</span></div>
+          <div class="row it" style="--c:var(--sca)"><span class="tm">1:35</span><span class="rail"><i class="dot"></i></span><span class="tx">上で弓を返す前に減速しない</span></div>
+          <div class="row ch" style="--c:var(--moz)"><span class="tm">6:50</span><span class="rail"></span><span class="tx">モーツァルト 協奏曲第3番</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm">6:50</span><span class="rail"><i class="dot"></i></span><span class="tx">最初のトゥッティ明けは弓を元から。たっぷり</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm">13:00</span><span class="rail"><i class="dot"></i></span><span class="tx">16分の速いところは弓を少なく、弦の近くで</span></div>
+          <div class="row it" style="--c:var(--moz)"><span class="tm"></span><span class="rail"><i class="dot none"></i></span><span class="tx">提示部の最後はテンポを落とさない</span></div>
+          <div class="row ch" style="--c:var(--kay)"><span class="tm">27:10</span><span class="rail"></span><span class="tx">カイザー 8番</span></div>
+          <div class="row it" style="--c:var(--kay)"><span class="tm">27:30</span><span class="rail"><i class="dot"></i></span><span class="tx">スタッカートは弓を止めてから次へ</span></div>
+        </div>
+      </div></div>
+    </div>
+  
+  </section>
+
+</div>
