@@ -82,7 +82,8 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
         }
         // 録音を始めると、流していた録音は一時停止になる（再生バーは録音が終わるまで隠れる）
         player.pauseForRecording();
-        await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+        // 画面を消しても（ロックしても）録り続ける。レッスンの間は手放しで、スマホを置いたまま録るため
+        await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, allowsBackgroundRecording: true, shouldPlayInBackground: true });
         await recorder.prepareToRecordAsync();
         recorder.record();
         await activateKeepAwakeAsync(KEEP_AWAKE).catch(() => {});

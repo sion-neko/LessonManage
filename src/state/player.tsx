@@ -120,7 +120,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (recording.current) return;
         const fresh = recId !== r.id;
         load(r);
-        setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
+        // 画面を消しても流し続ける（練習しながら聞き返すため）
+        setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, shouldPlayInBackground: true }).catch(() => {});
         if (at != null) {
           if (fresh) pendingSeek.current = at;
           else seekTo(at);
