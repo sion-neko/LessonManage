@@ -2,6 +2,9 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { C } from '@/constants/colors';
+import type { Lesson, Recording } from '@/data/types';
+import { currentLineId } from '@/lib/learned-order';
+import { usePlayer } from '@/state/player';
 import { fmtDur } from '@/state/recorder';
 import { PauseGlyph, PlayGlyph } from './glyphs';
 import { Icon } from './icon';
@@ -289,5 +292,24 @@ export function AtPlay({ at, color = C.time, playing }: { at: number; color?: st
       {playing ? <PauseGlyph size={10} color={color} /> : <PlayGlyph size={9} color={color} />}
       <Text style={[styles.at, { marginLeft: 0, color: C.time }]}>{fmtDur(at)}</Text>
     </View>
+  );
+}
+
+/**
+ * 学んだことの行の右の「▶12:40」を、押せるボタンにしたもの（ホーム・曲ページで使う）。
+ * レッスン録音のその時間から流す。いま流れている行（currentLineId）なら ❚❚ になり、押すと止まる・また押すと続きから
+ */
+export function LinePlay({ rec, lesson, lineId, at, color }: { rec: Recording; lesson: Lesson; lineId: string; at: number; color?: string }) {
+  const p = usePlayer();
+  const isNow = p.recId === rec.id && currentLineId(lesson, p.position) === lineId;
+  const playing = isNow && p.playing;
+  return (
+    <Pressable
+      onPress={() => (isNow ? p.toggle() : p.play(rec, at))}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={playing ? '一時停止' : `${fmtDur(at)}から再生`}>
+      <AtPlay at={at} color={color} playing={playing} />
+    </Pressable>
   );
 }

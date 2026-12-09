@@ -6,7 +6,7 @@ import { useDeleter } from '@/components/delete-sheet';
 import { HeaderMore } from '@/components/header-more';
 import { Icon } from '@/components/icon';
 import { LsHeading, NoneYet } from '@/components/lesson-parts';
-import { AtPlay } from '@/components/line-list';
+import { LinePlay } from '@/components/line-list';
 import { FoldButton, MemoDays } from '@/components/memo-days';
 import { RecordDock } from '@/components/play-bar';
 import { StackTabBar } from '@/components/tab-bar';
@@ -17,8 +17,9 @@ import { C } from '@/constants/colors';
 import * as repo from '@/db/repo';
 import type { Lesson, Line } from '@/data/types';
 import { fmtDate, fmtDateLong, todayYmd } from '@/lib/date';
-import { lessonsOf, useLoadedState } from '@/state/app-state';
-import { recTitle, usePlayer } from '@/state/player';
+import { colorOf, topicColors } from '@/lib/topic-color';
+import { byTime, lessonsOf, useLoadedState } from '@/state/app-state';
+import { recTitle } from '@/state/player';
 import { fmtDur, useRecorder } from '@/state/recorder';
 
 const FOLD = 3;
@@ -30,7 +31,6 @@ export default function SongScreen() {
   const { id, view: initialView } = useLocalSearchParams<{ id: string; view?: string }>();
   const { data, act } = useLoadedState();
   const rec = useRecorder();
-  const player = usePlayer();
   const [view, setView] = useState<'sum' | 'rec'>(initialView === 'rec' ? 'rec' : 'sum');
   const [learnedOpen, setLearnedOpen] = useState(false);
   const del = useDeleter();
@@ -50,7 +50,8 @@ export default function SongScreen() {
   const learnedDays: { lesson: Lesson; lines: Line[] }[] = lessons
     .map((l) => {
       const keys = l.topics.filter((t) => t.kind === 'song' && t.songId === song.id).map((t) => t.key);
-      return { lesson: l, lines: l.learned.filter((n) => n.topicKey !== null && keys.includes(n.topicKey)) };
+      // 並びはレッスンページ・ホームと同じく時間順（時間のない行はそのあとに書いた順）
+      return { lesson: l, lines: byTime(l.learned.filter((n) => n.topicKey !== null && keys.includes(n.topicKey))) };
     })
     .filter((d) => d.lines.length > 0);
   const shownDays = learnedOpen ? learnedDays : learnedDays.slice(0, FOLD);
@@ -99,6 +100,7 @@ export default function SongScreen() {
             {learnedDays.length === 0 && <NoneYet />}
             {shownDays.map(({ lesson, lines }) => {
               const lr = lessonRecOf(lesson.id);
+              const colors = topicColors(lesson.topics);
               return (
                 <View key={lesson.id}>
                   <Text style={styles.day}>{fmtDate(lesson.date)}</Text>
@@ -110,9 +112,7 @@ export default function SongScreen() {
                       <Text style={styles.text}>{n.text}</Text>
                       {n.at != null &&
                         (lr ? (
-                          <Pressable onPress={() => player.play(lr, n.at)} hitSlop={8} accessibilityLabel={`${fmtDur(n.at)}から再生`}>
-                            <AtPlay at={n.at} />
-                          </Pressable>
+                          <LinePlay rec={lr} lesson={lesson} lineId={n.id} at={n.at} color={colorOf(colors, n.topicKey)} />
                         ) : (
                           <Text style={[styles.at, { color: C.muted }]}>{fmtDur(n.at)}</Text>
                         ))}

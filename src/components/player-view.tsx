@@ -77,11 +77,15 @@ function PlayerBody({
   };
 
   // しおり：レッスン録音なら学んだことの行（時間付き）、ほかの録音ならその録音のしおり
-  const marks = lesson
-    ? lesson.learned.filter((n) => n.at != null).map((n) => ({ id: n.id, at: n.at as number, text: n.text }))
-    : rec.marks.map((m) => ({ id: m.id, at: m.at, text: m.text }));
+  const marks: { id: string; at: number; text: string; topicKey: string | null }[] = lesson
+    ? lesson.learned.filter((n) => n.at != null).map((n) => ({ id: n.id, at: n.at as number, text: n.text, topicKey: n.topicKey }))
+    : rec.marks.map((m) => ({ id: m.id, at: m.at, text: m.text, topicKey: null }));
   marks.sort((a, b) => a.at - b.at);
   const current = [...marks].reverse().find((m) => m.at <= pos)?.id ?? null;
+  // 一覧の分け方：レッスン録音はトピックの順（トピックなしは最後）、ほかの録音は1つ。しおりのないトピックは出さない
+  const listGroups = (lesson ? [...lesson.topics.map((t) => t.key), null] : [null])
+    .map((key) => ({ key, items: marks.filter((m) => !lesson || (lesson.topics.some((t) => t.key === m.topicKey) ? m.topicKey : null) === key) }))
+    .filter((g) => g.items.length > 0);
 
   // チャプター（レッスン録音だけ）。ほかの録音は全体で1つ
   const segs = lesson ? chapterSegments(lesson, dur) : [{ from: 0, to: dur, topicKey: null }];
@@ -287,40 +291,37 @@ function PlayerBody({
         items={RATES.map((r) => ({ key: String(r), label: `${r}倍`, checked: p.rate === r, onPress: () => p.setRate(r) }))}
       />
 
-      {/* 全部のしおり。チャプターごとに分けて並べ、ここで名前を書き直せる */}
+      {/* 全部のしおり。ここで名前を書き直せる。レッスン録音は、レッスンページ・ホームの「トピック」の並びと同じく、行に付けたトピックごとに分ける
+          （チャプターの区間で分けると、区切りを動かすたびに行の置き場所が変わり、レッスンページと食い違うため） */}
       <Sheet visible={listOpen} onClose={() => setListOpen(false)}>
         <Text style={styles.sheetTitle}>しおり</Text>
         {marks.length === 0 && <Text style={styles.sheetNote}>しおりはまだありません。下の「しおり」から、今の時間に足せます</Text>}
-        {segs.map((g, gi) => {
-          const items = marks.filter((m) => m.at >= g.from && (m.at < g.to || gi === segs.length - 1));
-          return (
-            <View key={gi}>
-              {lesson && (
-                <View style={styles.chHead}>
-                  <View style={[styles.sq, { backgroundColor: tint(g.topicKey) }]} />
-                  <Text style={styles.chAt}>{fmtDur(g.from)}〜</Text>
-                  <Text style={[styles.chName, g.topicKey == null && { color: C.muted }]} numberOfLines={1}>
-                    {label(g.topicKey)}
-                  </Text>
-                </View>
-              )}
-              {lesson && items.length === 0 && <Text style={styles.chEmpty}>しおりなし</Text>}
-              <LineList
-                items={items}
-                variant="bullet"
-                canAdd={false}
-                onAdd={() => {}}
-                onEdit={editMark}
-                onDelete={deleteMark}
-                onAtPress={(at) => {
-                  p.seek(at);
-                  setListOpen(false);
-                }}
-                currentId={current}
-              />
-            </View>
-          );
-        })}
+        {listGroups.map((g) => (
+          <View key={g.key ?? 'none'}>
+            {lesson && (
+              <View style={styles.chHead}>
+                <View style={[styles.sq, { backgroundColor: tint(g.key) }]} />
+                <Text style={styles.chAt}>{fmtDur(g.items[0].at)}〜</Text>
+                <Text style={[styles.chName, g.key == null && { color: C.muted }]} numberOfLines={1}>
+                  {label(g.key)}
+                </Text>
+              </View>
+            )}
+            <LineList
+              items={g.items}
+              variant="bullet"
+              canAdd={false}
+              onAdd={() => {}}
+              onEdit={editMark}
+              onDelete={deleteMark}
+              onAtPress={(at) => {
+                p.seek(at);
+                setListOpen(false);
+              }}
+              currentId={current}
+            />
+          </View>
+        ))}
       </Sheet>
 
       {rec.kind !== 'lesson' && <RecEditDialog rec={rec} visible={editing} onClose={() => setEditing(false)} />}
@@ -762,5 +763,4 @@ const styles = StyleSheet.create({
   chHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 14, paddingBottom: 2 },
   chAt: { fontSize: 12, color: C.muted, fontVariant: ['tabular-nums'] },
   chName: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: '#48484a' },
-  chEmpty: { paddingVertical: 4, fontSize: 13, color: C.chevron },
 });

@@ -5,14 +5,14 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { FolderHeader } from '@/components/folder-header';
 import { Icon } from '@/components/icon';
 import { RecordDock } from '@/components/play-bar';
-import { AtPlay } from '@/components/line-list';
+import { LinePlay } from '@/components/line-list';
 import { OrderSwitch } from '@/components/lesson-parts';
 import { RecTrack } from '@/components/rec-track';
 import { Blank, GoButton } from '@/components/ui';
 import { C } from '@/constants/colors';
 import type { AppData, Lesson, Recording, Topic } from '@/data/types';
 import { chapterSegments } from '@/lib/chapters';
-import { currentLineId, learnedBlocks } from '@/lib/learned-order';
+import { learnedBlocks } from '@/lib/learned-order';
 import { fmtDate } from '@/lib/date';
 import { colorOf, topicColors } from '@/lib/topic-color';
 import { lessonsOf, topicLabel, useLoadedState } from '@/state/app-state';
@@ -106,7 +106,6 @@ function Learned({ data, lesson, rec }: { data: AppData; lesson: Lesson; rec?: R
   const dur = rec ? (on && p.duration ? p.duration : rec.duration) : 0;
   const pins = lesson.learned.filter((n) => n.at != null).map((n) => n.at as number);
   const keyColor = (k: string | null) => colorOf(colors, k);
-  const nowId = on ? currentLineId(lesson, p.position) : null;
   const switcher = blocks.length > 0 && lesson.topics.length > 0 && <OrderSwitch value={order} onChange={setOrder} />;
   return (
     <View style={a.card}>
@@ -149,23 +148,12 @@ function Learned({ data, lesson, rec }: { data: AppData; lesson: Lesson; rec?: R
               {g.topic?.kind === 'song' && <Icon name="chevron" size={12} color={C.chevron} />}
             </Pressable>
           )}
-          {g.lines.map((n, i) => {
-            const playing = n.id === nowId && p.playing;
-            return (
-              <View key={n.id} style={[a.row, i > 0 && a.rowSep]}>
-                <Text style={a.text}>{n.text}</Text>
-                {rec && n.at != null && (
-                  <Pressable
-                    onPress={() => (n.id === nowId ? p.toggle() : p.play(rec, n.at))}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={playing ? '一時停止' : `${fmtDur(n.at)}から再生`}>
-                    <AtPlay at={n.at} color={keyColor(g.topic?.key ?? null)} playing={playing} />
-                  </Pressable>
-                )}
-              </View>
-            );
-          })}
+          {g.lines.map((n, i) => (
+            <View key={n.id} style={[a.row, i > 0 && a.rowSep]}>
+              <Text style={a.text}>{n.text}</Text>
+              {rec && n.at != null && <LinePlay rec={rec} lesson={lesson} lineId={n.id} at={n.at} color={keyColor(g.topic?.key ?? null)} />}
+            </View>
+          ))}
         </View>
       ))}
     </View>

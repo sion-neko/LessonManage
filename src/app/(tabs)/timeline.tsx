@@ -5,10 +5,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FolderHeader } from '@/components/folder-header';
 import { Icon } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
-import { PlayGlyph } from '@/components/glyphs';
+import { PauseGlyph, PlayGlyph } from '@/components/glyphs';
 import { C } from '@/constants/colors';
 import type { Lesson, Line, Memo, Recording } from '@/data/types';
 import { fakeWave } from '@/lib/chapters';
+import { currentLineId, learnedBlocks } from '@/lib/learned-order';
+import { colorOf, topicColors } from '@/lib/topic-color';
 import { fmtDate, fmtDateLong } from '@/lib/date';
 import { lessonsOf, songsOf, topicLabel, useLoadedState } from '@/state/app-state';
 import { recTitle, usePlayer } from '@/state/player';
@@ -56,7 +58,9 @@ export default function TimelineScreen() {
   const items: Item[] = [];
   for (const l of [...lessonsOf(data, folder?.id)].reverse()) {
     if (!song || l.topics.some((t) => t.kind === 'song' && t.songId === song.id)) items.push({ t: 'lesson', date: l.date, o: 0, lesson: l });
-    for (const n of l.learned) if (!song || isSongTopic(l, n.topicKey)) items.push({ t: 'line', date: l.date, o: 1, lesson: l, line: n });
+    // 学んだことの並びはホーム・レッスンページの時間順と同じ（lib/learned-order.ts）
+    const ordered = learnedBlocks(l, 'time').flatMap((b) => b.lines);
+    for (const n of ordered) if (!song || isSongTopic(l, n.topicKey)) items.push({ t: 'line', date: l.date, o: 1, lesson: l, line: n });
   }
   for (const m of data.memos) if (m.folderId === folder?.id && (!song || m.songId === song.id)) items.push({ t: 'memo', date: m.date, o: 2, memo: m });
   for (const r of [...data.recordings].reverse()) {
@@ -105,6 +109,10 @@ export default function TimelineScreen() {
       const tp = it.lesson.topics.find((x) => x.key === it.line.topicKey);
       const label = '先生' + (!song && tp ? ` · ${topicLabel(data, tp)}` : '');
       const lr = it.line.at != null ? lessonRecOf(it.lesson.id) : undefined;
+      // ▶ はトピックの色（ほかの画面と同じ）。流れている行だけ ❚❚ にして、押すと止める
+      const tint = colorOf(topicColors(it.lesson.topics), it.line.topicKey);
+      const isNow = !!lr && player.recId === lr.id && currentLineId(it.lesson, player.position) === it.line.id;
+      const line = it.line;
       rows.push(
         <View key={`n${it.line.id}`} style={styles.left}>
           {prevKey !== key && (
@@ -116,9 +124,13 @@ export default function TimelineScreen() {
             <Text style={styles.bubbleText}>
               {it.line.text}
               {lr && it.line.at != null && (
-                <Text style={styles.at} onPress={() => player.play(lr, it.line.at)} accessibilityLabel={`${fmtDur(it.line.at)}から再生`}>
+                <Text
+                  style={styles.at}
+                  onPress={() => (isNow ? player.toggle() : player.play(lr, line.at))}
+                  accessibilityRole="button"
+                  accessibilityLabel={isNow && player.playing ? '一時停止' : `${fmtDur(it.line.at)}から再生`}>
                   {'  '}
-                  <PlayGlyph size={9} color={C.accent} />
+                  {isNow && player.playing ? <PauseGlyph size={10} color={tint} /> : <PlayGlyph size={9} color={tint} />}
                   {fmtDur(it.line.at)}
                 </Text>
               )}
@@ -243,7 +255,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 11, color: C.muted, marginLeft: 10, marginBottom: 2 },
   lb: { backgroundColor: C.card, paddingVertical: 9, paddingHorizontal: 13, borderRadius: 18, borderBottomLeftRadius: 6 },
   bubbleText: { fontSize: 15, lineHeight: 22, color: C.fg },
-  at: { fontSize: 12, fontWeight: '600', color: C.accent },
+  at: { fontSize: 12, fontWeight: '600', color: C.time },
   rb: { alignSelf: 'flex-end', maxWidth: '80%', backgroundColor: '#e6ecf5', paddingVertical: 9, paddingHorizontal: 13, borderRadius: 18, borderBottomRightRadius: 6 },
   where: { fontSize: 11, color: '#56657f', marginBottom: 1 },
   rrec: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: C.card, paddingVertical: 8, paddingLeft: 8, paddingRight: 12, borderRadius: 18, borderBottomRightRadius: 6, gap: 4 },

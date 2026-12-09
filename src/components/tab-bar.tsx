@@ -1,4 +1,5 @@
-import { router, useRootNavigationState } from 'expo-router';
+import { router } from 'expo-router';
+import { useEffect } from 'react';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,10 +17,16 @@ const TABS: { name: TabName; label: string; icon: IconName; href: '/' | '/lesson
   { name: 'timeline', label: 'タイムライン', icon: 'timeline', href: '/timeline' },
 ];
 
+/** いま選んでいるタブ。レッスンページなどタブの上に重ねて開く画面で、下のタブの選択を合わせるために覚えておく */
+let lastTab: string | undefined = 'index';
+
 // 下のタブ。再生バーをこの上に載せるため、自前で描く
 export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   // 再生バーは下のタブの上に出す。ホームは録音ボタンと並べるので、ホームの画面の中で出す
   const current = state.routes[state.index]?.name;
+  useEffect(() => {
+    lastTab = current;
+  }, [current]);
   const onHome = current === 'index';
   return (
     <View>
@@ -46,9 +53,8 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
  * 開く前にいたタブを選んだ形で出し、押すとこの画面を閉じてそのタブへ戻る（今のタブを押したときも、閉じて戻る）
  */
 export function StackTabBar() {
-  const root = useRootNavigationState();
-  const tabs = root?.routes.find((r) => r.name === '(tabs)')?.state;
-  const current = tabs && typeof tabs.index === 'number' ? tabs.routes[tabs.index]?.name : 'index';
+  // 開く前にいたタブ（下のタブが描かれるたびに覚えている）
+  const current = lastTab;
   return (
     <TabButtons
       current={current}
