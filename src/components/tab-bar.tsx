@@ -61,8 +61,11 @@ export function StackTabBar() {
       onPress={(name) => {
         const t = TABS.find((x) => x.name === name);
         if (!t) return;
-        router.dismissAll();
-        if (name !== current) router.navigate(t.href);
+        // 下に戻れる画面がないとき（web でレッスンページを開いたまま再読み込みした、など）は閉じずに、そのタブへ移る。
+        // 戻れないのに閉じると「POP_TO_TOP が処理されなかった」と警告が出て、何も起きない
+        const canClose = router.canDismiss();
+        if (canClose) router.dismissAll();
+        if (name !== current || !canClose) router.navigate(t.href);
       }}
     />
   );
