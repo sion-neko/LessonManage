@@ -1,3 +1,4 @@
+import { router, useRootNavigationState } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,18 +7,20 @@ import { C } from '@/constants/colors';
 import { Icon, type IconName } from './icon';
 import { PlayBar } from './play-bar';
 
-const TABS: Record<string, { label: string; icon: IconName }> = {
-  index: { label: 'ホーム', icon: 'home' },
-  lessons: { label: 'レッスンの記録', icon: 'list' },
-  songs: { label: '曲の記録', icon: 'note' },
-  timeline: { label: 'タイムライン', icon: 'timeline' },
-};
+type TabName = 'index' | 'lessons' | 'songs' | 'timeline';
+
+const TABS: { name: TabName; label: string; icon: IconName; href: '/' | '/lessons' | '/songs' | '/timeline' }[] = [
+  { name: 'index', label: 'ホーム', icon: 'home', href: '/' },
+  { name: 'lessons', label: 'レッスンの記録', icon: 'list', href: '/lessons' },
+  { name: 'songs', label: '曲の記録', icon: 'note', href: '/songs' },
+  { name: 'timeline', label: 'タイムライン', icon: 'timeline', href: '/timeline' },
+];
 
 // 下のタブ。再生バーをこの上に載せるため、自前で描く
 export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
-  const insets = useSafeAreaInsets();
   // 再生バーは下のタブの上に出す。ホームは録音ボタンと並べるので、ホームの画面の中で出す
-  const onHome = state.routes[state.index]?.name === 'index';
+  const current = state.routes[state.index]?.name;
+  const onHome = current === 'index';
   return (
     <View>
       {!onHome && (
@@ -25,31 +28,67 @@ export function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
           <PlayBar />
         </View>
       )}
-      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-        {state.routes.map((route, i) => {
-          const t = TABS[route.name];
-          if (!t) return null;
-          const on = state.index === i;
-          const color = on ? C.accent : C.muted;
-          return (
-            <Pressable
-              key={route.key}
-              style={styles.tab}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              onPress={() => {
-                const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                if (!on && !e.defaultPrevented) navigateToTab(route.key);
-              }}>
-              <Icon name={t.icon} size={24} color={color} />
-              <Text style={[styles.label, { color }]}>{t.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <TabButtons
+        current={current}
+        onPress={(name) => {
+          const route = state.routes.find((r) => r.name === name);
+          if (!route) return;
+          const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (name !== current && !e.defaultPrevented) navigateToTab(route.key);
+        }}
+      />
     </View>
   );
 }
+
+/**
+ * タブの上に重ねて開く画面（レッスンページ・曲ページ）の下にも、同じタブを出す。
+ * 開く前にいたタブを選んだ形で出し、押すとこの画面を閉じてそのタブへ戻る（今のタブを押したときも、閉じて戻る）
+ */
+export function StackTabBar() {
+  const root = useRootNavigationState();
+  const tabs = root?.routes.find((r) => r.name === '(tabs)')?.state;
+  const current = tabs && typeof tabs.index === 'number' ? tabs.routes[tabs.index]?.name : 'index';
+  return (
+    <TabButtons
+      current={current}
+      onPress={(name) => {
+        const t = TABS.find((x) => x.name === name);
+        if (!t) return;
+        router.dismissAll();
+        if (name !== current) router.navigate(t.href);
+      }}
+    />
+  );
+}
+
+function TabButtons({ current, onPress }: { current?: string; onPress: (name: TabName) => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      {TABS.map((t) => {
+        const on = current === t.name;
+        return (
+          <Pressable
+            key={t.name}
+            style={styles.tab}
+            accessibilityRole="tab"
+            accessibilityLabel={t.label}
+            accessibilityState={{ selected: on }}
+            onPress={() => onPress(t.name)}>
+            {/* 選んでいるタブは、絵の後ろに薄い紺の札を敷き、字を太くする（色の違いだけだと、どれを選んでいるか分かりにくかった） */}
+            <View style={[styles.pill, on && styles.pillOn]}>
+              <Icon name={t.icon} size={22} color={on ? C.accent : OFF} />
+            </View>
+            <Text style={[styles.label, on ? styles.labelOn : { color: OFF }]}>{t.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const OFF = '#9aa1ad';
 
 const styles = StyleSheet.create({
   bar: {
@@ -60,6 +99,9 @@ const styles = StyleSheet.create({
     paddingTop: 6,
   },
   tab: { flex: 1, alignItems: 'center', gap: 2 },
+  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  pillOn: { backgroundColor: '#dfe6f1' },
   playWrap: { paddingHorizontal: 12, paddingBottom: 8 },
-  label: { fontSize: 10 },
+  label: { fontSize: 10, fontWeight: '500' },
+  labelOn: { color: C.accent, fontWeight: '800' },
 });

@@ -1,14 +1,14 @@
 import { Stack, router, useLocalSearchParams, useNavigation, type NativeStackNavigationProp } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDeleter } from '@/components/delete-sheet';
 import { ChapterBar } from '@/components/chapter-bar';
 import { DateDialog } from '@/components/date-dialog';
 import { HeaderMore } from '@/components/header-more';
-import { LsHeading, TopicHeading } from '@/components/lesson-parts';
+import { LsHeading, OrderSwitch, TopicHeading } from '@/components/lesson-parts';
 import { RecordDock } from '@/components/play-bar';
+import { StackTabBar } from '@/components/tab-bar';
 import { Icon } from '@/components/icon';
 import { LineList } from '@/components/line-list';
 import { MemoDays } from '@/components/memo-days';
@@ -23,9 +23,11 @@ import { C } from '@/constants/colors';
 import * as repo from '@/db/repo';
 import type { Lesson, Topic } from '@/data/types';
 import { chapterSegments } from '@/lib/chapters';
+import { blockStart, currentLineId, learnedBlocks, type Block } from '@/lib/learned-order';
 import { colorOf, topicColors } from '@/lib/topic-color';
 import { fmtDateLong, todayYmd } from '@/lib/date';
-import { byTime, topicLabel, useLoadedState } from '@/state/app-state';
+import { topicLabel, useLoadedState } from '@/state/app-state';
+import { useLearnedOrder } from '@/state/learned-order';
 import { usePlayer } from '@/state/player';
 import { fmtDur, useRecorder } from '@/state/recorder';
 
@@ -37,7 +39,6 @@ export default function LessonScreen() {
   // view=pr：個人練のタブから開く（ホームから曲なしで録った録音を保存したあと）
   const { id, view: initialView } = useLocalSearchParams<{ id: string; view?: string }>();
   const { data, act } = useLoadedState();
-  const insets = useSafeAreaInsets();
   const lesson = data.lessons.find((l) => l.id === id);
   // 開くたびに「まとめ」から（view=pr のときだけ個人練から）
   const [view, setView] = useState<View_>(initialView === 'pr' ? 'pr' : 'sum');
@@ -50,6 +51,7 @@ export default function LessonScreen() {
   const del = useDeleter();
   const [dateOpen, setDateOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [order, setOrder] = useLearnedOrder();
 
   // 何も書かず、トピックも選ばず、録音もしなかったレッスンは、ページを離れるときに捨てる
   // （＋を押して戻っただけで空のレッスンが直近のレッスンになり、ホームのやることが見えなくなるのを防ぐ）
@@ -89,9 +91,8 @@ export default function LessonScreen() {
     }
   };
 
-  // 学んだことの並び：トピックの順、最後に「トピックなし」（その行があるとき、またはトピックがひとつもないとき）
-  const groups: (Topic | null)[] = [...lesson.topics];
-  if (lesson.learned.some((n) => n.topicKey === null) || lesson.topics.length === 0) groups.push(null);
+  // 学んだことの並び（ホームと同じ。lib/learned-order.ts）。時間順かトピックごとかは、学んだことの見出しの右で切り替える
+  const blocks = learnedBlocks(lesson, order, { empty: true });
 
   const lineActions = {
     onEdit: (lineId: string, text: string) => act((db) => repo.updateLine(db, lineId, text)),
@@ -106,10 +107,18 @@ export default function LessonScreen() {
   const colors = topicColors(lesson.topics);
   const showTimes = !!lessonRec || recordingHere;
   const segs = lessonRec ? chapterSegments(lesson, lessonRec.duration) : [];
-  const startOf = (k: string | null) => {
-    const g = k ? segs.find((x) => x.topicKey === k) : undefined;
+  // 見出しの左の時間：時間順はそのかたまりの最初の行の時間、トピックごとはそのトピックのチャプターの始まり
+  const startOf = (b: Block) => {
+    if (order === 'time') {
+      const t = blockStart(b);
+      return t != null ? fmtDur(t) : undefined;
+    }
+    const g = b.topic ? segs.find((x) => x.topicKey === b.topic?.key) : undefined;
     return g ? fmtDur(g.from) : undefined;
   };
+  // いま流れている行（その行の ▶ だけ ❚❚ にする）
+  const onRec = !!lessonRec && player.recId === lessonRec.id;
+  const nowId = onRec ? currentLineId(lesson, player.position) : null;
   const busy = () => {
     if (!rec.target) return false;
     Alert.alert('録音中です', 'ほかの録音を止めてから');
@@ -164,12 +173,21 @@ export default function LessonScreen() {
                 {...lineActions}
               />
             </View>
-            <LsHeading>学んだこと</LsHeading>
-            {groups.map((t) => (
+            <View style={styles.learnedHead}>
+              <LsHeading>学んだこと</LsHeading>
+              {lesson.topics.length > 0 && (
+                <View style={styles.orderWrap}>
+                  <OrderSwitch value={order} onChange={setOrder} />
+                </View>
+              )}
+            </View>
+            {blocks.map((b) => {
+              const t = b.topic;
+              return (
               <View
-                key={t?.key ?? 'none'}
+                key={b.key}
                 onLayout={(e) => {
-                  if (t) headingY.current[t.key] = e.nativeEvent.layout.y;
+                  if (t && b.first) headingY.current[t.key] = e.nativeEvent.layout.y;
                 }}>
                 {(t || lesson.topics.length > 0) && (
                   <TopicHeading
@@ -177,13 +195,15 @@ export default function LessonScreen() {
                     song={t?.kind === 'song'}
                     color={colorOf(colors, t?.key ?? null)}
                     times={showTimes}
-                    at={startOf(t?.key ?? null)}
+                    at={startOf(b)}
                     onPress={t ? () => setEditTopic(t) : undefined}
                   />
                 )}
                 <LineList
-                  items={byTime(lesson.learned.filter((n) => n.topicKey === (t ? t.key : null)))}
+                  items={b.lines}
                   variant="bullet"
+                  // 時間順で同じトピックが何か所かに分かれたときは、いちばん下のかたまりにだけ書く場所を出す
+                  canAdd={b.last}
                   onAdd={(text) =>
                     act((db) =>
                       recordingHere
@@ -192,12 +212,14 @@ export default function LessonScreen() {
                     )
                   }
                   atStyle={recordingHere ? 'live' : lessonRec ? 'saved' : undefined}
-                  onAtPress={lessonRec ? (at) => player.play(lessonRec, at) : undefined}
+                  onAtPress={lessonRec ? (at, lineId) => (lineId === nowId ? player.toggle() : player.play(lessonRec, at)) : undefined}
+                  playingId={player.playing ? nowId : null}
                   spine={{ color: colorOf(colors, t?.key ?? null), times: showTimes }}
                   {...lineActions}
                 />
               </View>
-            ))}
+              );
+            })}
             {/* 学んだことのいちばん下にも、次の見出しを足す場所として（iPhone のリマインダーと同じ）。書いている最中は上のハッシュタグの「＋ 追加」が目に入らないため */}
             <Pressable onPress={() => setPicker(true)} style={({ pressed }) => [styles.addTopic, pressed && { opacity: 0.5 }]} accessibilityRole="button">
               <Text style={styles.addTopicText}>＋ トピックを追加</Text>
@@ -226,10 +248,12 @@ export default function LessonScreen() {
 
       {/* 画面の下：まとめ＝録る前は「レッスンを録音」、録音中は何も置かない（どの画面にも出る赤い帯があるため）、録り終わったら何も置かない。個人練＝「個人練を録音」 */}
       {recordingHere ? null : view === 'pr' ? (
-        <RecordDock label="個人練を録音" onRecord={() => !busy() && router.push({ pathname: '/recording', params: { lessonId: lesson.id } })} shrink bottom={Math.max(insets.bottom, 16) + 8} />
+        <RecordDock label="個人練を録音" onRecord={() => !busy() && router.push({ pathname: '/recording', params: { lessonId: lesson.id } })} shrink bottom={12} />
       ) : (
-        <RecordDock label={lessonRec ? undefined : 'レッスンを録音'} onRecord={lessonRec ? undefined : recordLesson} bottom={Math.max(insets.bottom, 16) + 8} />
+        <RecordDock label={lessonRec ? undefined : 'レッスンを録音'} onRecord={lessonRec ? undefined : recordLesson} bottom={12} />
       )}
+      {/* 下のタブは、レッスンページを開いている間も出しておく（ほかのタブへすぐ移れるように） */}
+      <StackTabBar />
 
       <TopicPicker lesson={lesson} visible={picker} onClose={() => setPicker(false)} />
       <TopicSheet lesson={lesson} topic={editTopic} onClose={() => setEditTopic(null)} />
@@ -247,6 +271,8 @@ export default function LessonScreen() {
 }
 
 const styles = StyleSheet.create({
+  learnedHead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  orderWrap: { marginRight: 20, marginBottom: 4 },
   addTopic: { marginTop: 14, marginHorizontal: 20, paddingVertical: 8 },
   addTopicText: { fontSize: 15, fontWeight: '600', color: C.accent },
   screen: { flex: 1, backgroundColor: C.card },
@@ -306,7 +332,7 @@ function LessonPlayer({ recId, lesson }: { recId: string; lesson: Lesson }) {
             dur={dur}
             pos={pos}
             label={label}
-            marks={lesson.learned.filter((n) => n.at != null && !n.bookmark).map((n) => n.at as number)}
+            marks={lesson.learned.filter((n) => n.at != null).map((n) => n.at as number)}
             colorOf={(k) => colorOf(colors, k)}
             onScrub={setScrub}
             onSeek={(t) => {

@@ -3,13 +3,15 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { C } from '@/constants/colors';
 import { fmtDur } from '@/state/recorder';
-import { PlayGlyph } from './glyphs';
+import { PauseGlyph, PlayGlyph } from './glyphs';
+import { Icon } from './icon';
 
 export type EditableItem = { id: string; text: string; at?: number };
 
 // 1行1項目の箇条書き。
 // - いちばん下の余白をタップすると、そこに1行書ける。Enter で同じ場所に続けて書ける
-// - 書いた行はタップで直せる。中身を空にすると消える
+// - 書いた行はタップで直せる。直している間は右にごみ箱が出て、押すと消える。
+//   中身を空にしても消さない（書き換えの途中でフォーカスが外れて消えるのを防ぐ）。空のまま閉じたら元に戻す
 // - 何も書いていないときは、薄く「タップして書く」
 export function LineList({
   items,
@@ -20,6 +22,7 @@ export function LineList({
   onDelete,
   atStyle = 'saved',
   onAtPress,
+  playingId,
   currentId,
   onRowLayout,
   spine,
@@ -33,8 +36,10 @@ export function LineList({
   onDelete: (id: string) => void;
   /** 行の時間（▶12:40）の見せ方。live＝録音中に書いたばかり（赤）、saved＝録音あり（▶付きで押せる） */
   atStyle?: 'live' | 'saved';
-  /** 行の時間を押したとき（その位置から流す） */
-  onAtPress?: (at: number) => void;
+  /** 行の時間を押したとき（その位置から流す。流れている行なら止める） */
+  onAtPress?: (at: number, id: string) => void;
+  /** いま流れている行。時間の前の ▶ が ❚❚ になる */
+  playingId?: string | null;
   /** 今の行（再生画面で、いま流れているところのしおり）。太字にして薄い紺を敷く */
   currentId?: string | null;
   /** 行の位置（この一覧の中での y）。再生画面で今の行まで動かすため */
@@ -57,8 +62,11 @@ export function LineList({
             initial={it.text}
             onDone={(v) => {
               setEditing(null);
-              if (!v) onDelete(it.id);
-              else if (v !== it.text) onEdit(it.id, v);
+              if (v && v !== it.text) onEdit(it.id, v);
+            }}
+            onDelete={() => {
+              setEditing(null);
+              onDelete(it.id);
             }}
           />
         ) : (
@@ -73,7 +81,8 @@ export function LineList({
                 spine={spine}
                 at={it.at}
                 live={atStyle === 'live'}
-                onAtPress={atStyle === 'saved' && onAtPress && it.at != null ? () => onAtPress(it.at as number) : undefined}
+                playing={playingId === it.id}
+                onAtPress={atStyle === 'saved' && onAtPress && it.at != null ? () => onAtPress(it.at as number, it.id) : undefined}
               />
             ) : (
               !hw && <Dot />
@@ -82,8 +91,8 @@ export function LineList({
             {!spine &&
               it.at != null &&
               (atStyle === 'saved' && onAtPress ? (
-                <Pressable onPress={() => onAtPress(it.at as number)} hitSlop={8} accessibilityLabel={`${fmtDur(it.at)}から再生`}>
-                  <AtPlay at={it.at} />
+                <Pressable onPress={() => onAtPress(it.at as number, it.id)} hitSlop={8} accessibilityLabel={playingId === it.id ? '一時停止' : `${fmtDur(it.at)}から再生`}>
+                  <AtPlay at={it.at} playing={playingId === it.id} />
                 </Pressable>
               ) : (
                 <Text style={[styles.at, atStyle === 'live' ? { color: C.rec } : { color: C.muted }]}>{fmtDur(it.at)}</Text>
@@ -117,15 +126,21 @@ function Dot() {
 
 type Spine = { color: string; times: boolean };
 
-/** 行の左：時間の列と、トピックの色の縦線。時間のある行だけ、線の上に白い丸（縁は線と同じ色） */
-function Rail({ spine, at, live, onAtPress, end }: { spine: Spine; at?: number; live?: boolean; onAtPress?: () => void; end?: boolean }) {
-  const time = at != null && <Text style={[styles.railAt, live && { color: C.rec }]}>{fmtDur(at)}</Text>;
+/** 行の左：時間の列と、トピックの色の縦線。時間のある行だけ、線の上に白い丸（縁は線と同じ色）。
+ * 押せる時間には小さな ▶ を付ける（押すとそこから流れる）。流れている行は ❚❚ にして、丸を線の色で塗る */
+function Rail({ spine, at, live, playing, onAtPress, end }: { spine: Spine; at?: number; live?: boolean; playing?: boolean; onAtPress?: () => void; end?: boolean }) {
+  const time = at != null && (
+    <View style={styles.railAtRow}>
+      {onAtPress && (playing ? <PauseGlyph size={9} color={spine.color} /> : <PlayGlyph size={8} color={spine.color} />)}
+      <Text style={[styles.railAt, live && { color: C.rec }]}>{fmtDur(at)}</Text>
+    </View>
+  );
   return (
     <>
       {spine.times && (
         <View style={styles.railTime}>
           {onAtPress ? (
-            <Pressable onPress={onAtPress} hitSlop={8} accessibilityLabel={`${fmtDur(at as number)}から再生`}>
+            <Pressable onPress={onAtPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={playing ? '一時停止' : `${fmtDur(at as number)}から再生`}>
               {time}
             </Pressable>
           ) : (
@@ -135,20 +150,39 @@ function Rail({ spine, at, live, onAtPress, end }: { spine: Spine; at?: number; 
       )}
       <View style={styles.rail}>
         <View style={[styles.railLine, { backgroundColor: spine.color }, end && { bottom: '50%' }]} />
-        {at != null && <View style={[styles.railDot, { borderColor: spine.color }]} />}
+        {at != null && <View style={[styles.railDot, { borderColor: spine.color }, playing && { backgroundColor: spine.color }]} />}
       </View>
     </>
   );
 }
 
-function EditRow({ hw, spine, at, initial, onDone }: { hw: boolean; spine?: Spine; at?: number; initial: string; onDone: (v: string) => void }) {
+function EditRow({
+  hw,
+  spine,
+  at,
+  initial,
+  onDone,
+  onDelete,
+}: {
+  hw: boolean;
+  spine?: Spine;
+  at?: number;
+  initial: string;
+  onDone: (v: string) => void;
+  onDelete: () => void;
+}) {
   const [v, setV] = useState(initial);
-  // Enter と、そのあとのフォーカスが外れたときの2回呼ばれるので、1回だけにする
+  // Enter と、そのあとのフォーカスが外れたときの2回呼ばれるので、1回だけにする。
+  // ごみ箱を押したときは、指が触れた時点で（フォーカスが外れるより先に）「消す」に決める
   const done = useRef(false);
   const finish = () => {
     if (done.current) return;
     done.current = true;
     onDone(v.trim());
+  };
+  const remove = () => {
+    done.current = true;
+    onDelete();
   };
   return (
     <View style={[styles.row, styles.inl, spine && styles.spineRow]}>
@@ -161,9 +195,21 @@ function EditRow({ hw, spine, at, initial, onDone }: { hw: boolean; spine?: Spin
         returnKeyType="done"
         submitBehavior="blurAndSubmit"
         onSubmitEditing={finish}
-        onBlur={finish}
+        // Web では、ごみ箱を押した瞬間にフォーカスが先に外れて行が閉じ、押したことが届かない。外れたときの確定は少し待ってから
+        onBlur={() => setTimeout(finish, 200)}
         style={[styles.text, styles.input, hw && styles.hwText, spine && styles.spineText]}
       />
+      <Pressable
+        onPressIn={() => {
+          done.current = true;
+        }}
+        onPress={remove}
+        hitSlop={8}
+        style={({ pressed }) => [styles.del, pressed && { opacity: 0.5 }]}
+        accessibilityRole="button"
+        accessibilityLabel="この行を消す">
+        <Icon name="trash" size={18} color={C.rec} />
+      </Pressable>
     </View>
   );
 }
@@ -214,30 +260,33 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 5, paddingHorizontal: 20 },
   inl: { backgroundColor: C.edit },
   current: { backgroundColor: C.edit },
-  text: { flex: 1, fontSize: 16, lineHeight: 25, color: C.fg },
+  text: { flex: 1, fontSize: 17, lineHeight: 26, color: C.fg },
   hwText: { fontSize: 17, fontWeight: '700' },
-  input: { padding: 0, margin: 0, minHeight: 25 },
-  dotBox: { width: 20, height: 25, marginLeft: -7, marginRight: 4, alignItems: 'center', justifyContent: 'center' },
+  input: { padding: 0, margin: 0, minHeight: 26 },
+  dotBox: { width: 20, height: 26, marginLeft: -7, marginRight: 4, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#aeaeb2' },
   gap: { minHeight: 30, paddingVertical: 4, paddingHorizontal: 20, justifyContent: 'center' },
-  placeholder: { color: C.chevron, fontSize: 14 },
+  placeholder: { color: C.chevron, fontSize: 15 },
   // 縦線の行は上下の余白を文字の側に持たせて、線を行の端から端まで通す
   spineRow: { flexDirection: 'row', paddingVertical: 0, paddingLeft: 8, alignItems: 'stretch', justifyContent: 'flex-start' },
   spineText: { paddingVertical: 5 },
-  railTime: { width: 44, paddingTop: 5, alignItems: 'flex-end' },
-  railAt: { fontSize: 12, lineHeight: 25, fontWeight: '700', color: C.time, fontVariant: ['tabular-nums'] },
+  railTime: { width: 54, paddingTop: 5, alignItems: 'flex-end' },
+  railAtRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  del: { alignSelf: 'center', paddingLeft: 10 },
+  railAt: { fontSize: 13, lineHeight: 26, fontWeight: '700', color: C.time, fontVariant: ['tabular-nums'] },
   rail: { width: 24, alignItems: 'center' },
   railLine: { position: 'absolute', top: 0, bottom: 0, width: 3, borderRadius: 1.5 },
   railDot: { marginTop: 11, width: 13, height: 13, borderRadius: 6.5, backgroundColor: '#fff', borderWidth: 3 },
   atRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 6 },
-  at: { marginLeft: 6, fontSize: 12, lineHeight: 25, fontWeight: '600', color: C.time, fontVariant: ['tabular-nums'] },
+  at: { marginLeft: 6, fontSize: 13, lineHeight: 26, fontWeight: '600', color: C.time, fontVariant: ['tabular-nums'] },
 });
 
-/** 行の右の「▶12:40」。▶ は角を丸めた形（glyphs.tsx）。▶ はトピックの色、数字は濃い灰色（色同士をぶつけない） */
-export function AtPlay({ at, color = C.time }: { at: number; color?: string }) {
+/** 行の右の「▶12:40」。▶ は角を丸めた形（glyphs.tsx）。▶ はトピックの色、数字は濃い灰色（色同士をぶつけない）。
+ * playing＝この行が流れている（▶ の代わりに ❚❚。押すと止まる） */
+export function AtPlay({ at, color = C.time, playing }: { at: number; color?: string; playing?: boolean }) {
   return (
     <View style={styles.atRow}>
-      <PlayGlyph size={9} color={color} />
+      {playing ? <PauseGlyph size={10} color={color} /> : <PlayGlyph size={9} color={color} />}
       <Text style={[styles.at, { marginLeft: 0, color: C.time }]}>{fmtDur(at)}</Text>
     </View>
   );

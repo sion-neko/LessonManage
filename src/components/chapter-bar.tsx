@@ -6,7 +6,9 @@ import type { Segment } from '@/lib/chapters';
 
 const KNOB = 14;
 const TRACK = 24;
-const PIN = 11;
+/** 学んだこと・しおりの目盛りの高さ。近い目盛りは1本にまとめる */
+const TICK_H = 14;
+const NEAR = 6;
 
 // 録音の進み具合の帯。レッスン録音ならトピックごとの区間（チャプター）に分け、区間の下にトピック名を出す。
 // 丸をつまんで（または帯を押して）動かすと、その位置へ飛ぶ。
@@ -82,8 +84,12 @@ export function ChapterBar({
         {w > 0 &&
           marks.map((m, i) => {
             if (!colorOf) return <View key={i} pointerEvents="none" style={[styles.mark, { left: (m / dur) * w - 1, backgroundColor: t.mark }]} />;
-            const g = segs.find((x) => m >= x.from && m < x.to) ?? segs[segs.length - 1];
-            return <View key={i} pointerEvents="none" style={[styles.pin, { left: (m / dur) * w - PIN / 2, borderColor: colorOf(g?.topicKey ?? null) }]} />;
+            // 丸だと近い時間どうしが重なって二重丸に見えたので、帯をまたぐ縦の目盛りにする。前の目盛りに近すぎるものは描かない
+            const x = (m / dur) * w;
+            const prev = marks.slice(0, i).map((p) => (p / dur) * w);
+            if (prev.some((px) => Math.abs(px - x) < NEAR)) return null;
+            const g = segs.find((s) => m >= s.from && m < s.to) ?? segs[segs.length - 1];
+            return <View key={i} pointerEvents="none" style={[styles.pin, { left: x - 1, backgroundColor: colorOf(g?.topicKey ?? null) }]} />;
           })}
         {w > 0 && <View pointerEvents="none" style={[styles.knob, { left: pct * w - KNOB / 2, borderColor: t.knobBorder }, drag != null && styles.knobOn]} />}
       </View>
@@ -112,7 +118,7 @@ const styles = StyleSheet.create({
   seg: { borderRadius: 3, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: C.accent },
   mark: { position: 'absolute', top: TRACK / 2 - 7, width: 2, height: 4, borderRadius: 1 },
-  pin: { position: 'absolute', top: (TRACK - PIN) / 2, width: PIN, height: PIN, borderRadius: PIN / 2, backgroundColor: '#fff', borderWidth: 2.5 },
+  pin: { position: 'absolute', top: (TRACK - TICK_H) / 2, width: 2, height: TICK_H, borderRadius: 1 },
   knob: { position: 'absolute', top: (TRACK - KNOB) / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: C.accent, borderWidth: 2 },
   knobOn: { transform: [{ scale: 1.35 }] },
   label: { fontSize: 11, paddingRight: 4 },

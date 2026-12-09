@@ -1,7 +1,6 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDeleter } from '@/components/delete-sheet';
 import { HeaderMore } from '@/components/header-more';
@@ -10,6 +9,7 @@ import { LsHeading, NoneYet } from '@/components/lesson-parts';
 import { AtPlay } from '@/components/line-list';
 import { FoldButton, MemoDays } from '@/components/memo-days';
 import { RecordDock } from '@/components/play-bar';
+import { StackTabBar } from '@/components/tab-bar';
 import { RecList } from '@/components/rec-list';
 import { RenameSongDialog } from '@/components/rename-song-dialog';
 import { Segment } from '@/components/segment';
@@ -29,7 +29,6 @@ export default function SongScreen() {
   // view=rec：録音のタブから開く（ホームから録った録音を保存したあと）
   const { id, view: initialView } = useLocalSearchParams<{ id: string; view?: string }>();
   const { data, act } = useLoadedState();
-  const insets = useSafeAreaInsets();
   const rec = useRecorder();
   const player = usePlayer();
   const [view, setView] = useState<'sum' | 'rec'>(initialView === 'rec' ? 'rec' : 'sum');
@@ -155,10 +154,12 @@ export default function SongScreen() {
         )}
       </ScrollView>
       {view === 'rec' ? (
-        <RecordDock label="この曲を録音" onRecord={recordSong} shrink bottom={Math.max(insets.bottom, 16) + 8} />
+        <RecordDock label="この曲を録音" onRecord={recordSong} shrink bottom={12} />
       ) : (
-        <RecordDock bottom={Math.max(insets.bottom, 16) + 8} />
+        <RecordDock bottom={12} />
       )}
+      {/* 下のタブは、曲ページを開いている間も出しておく（ほかのタブへすぐ移れるように） */}
+      <StackTabBar />
       <RenameSongDialog song={song} visible={renaming} onClose={() => setRenaming(false)} />
       {del.sheet}
     </View>

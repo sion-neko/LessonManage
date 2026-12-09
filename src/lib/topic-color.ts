@@ -2,8 +2,9 @@ import type { Topic } from '@/data/types';
 
 // トピック（曲・曲以外の言葉）ごとの色。録音の線の区間、学んだことの見出しの四角、しおりの点の縁に使う。
 // 同じ曲・同じ言葉は、どのレッスンでも同じ色になるよう、曲の id・言葉から決める。
-// 紺（ボタン）や赤（録音中）とぶつからない、少しくすませた色だけを使う（design/prototypes/look-5-navy.html）
-const PALETTE = ['#3f8f7d', '#d9a03a', '#5b8cc9', '#c9705a', '#8a74b8', '#6f9f56', '#c46f97', '#8f9bb0'];
+// 紺（ボタン）や赤（録音中）とぶつからない、少しくすませた色だけを使う（design/prototypes/look-5-navy.html）。
+// 灰色は「トピックなし」だけに使う（灰色のトピックは押せない・消えているように見えるため）
+const PALETTE = ['#3f8f7d', '#d9a03a', '#5b8cc9', '#c9705a', '#8a74b8', '#6f9f56', '#c46f97', '#3a9fb5'];
 
 /** トピックなしの色 */
 export const NO_TOPIC = '#b8bfca';
